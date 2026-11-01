@@ -21,12 +21,13 @@ from .blocks import BlockStructure
 
 class TMCFA:
     def __init__(self, k_shared=10, k_ome=5, k_tissue=5, k_view=3, ard="block", ard_var=False, a0=1e-3, b0=1e-3, alpha_max=1e8,
-                 psi_floor=1e-2, psi_prior=(1.0, 0.1), b_ridge=1.0, graph=None, gamma=0.0,
-                 device="cuda", dtype=torch.float64, seed=0):
+                 psi_floor=0.1, psi_prior=(5.0, 2.5), b_ridge=1.0, graph=None, gamma=0.0,
+                 learn_scale=False, device="cuda", dtype=torch.float64, seed=0):
         self.k = dict(k_shared=k_shared, k_ome=k_ome, k_tissue=k_tissue, k_view=k_view)
         self.ard, self.a0, self.b0, self.ard_var, self.alpha_max = ard, a0, b0, ard_var, alpha_max
         self.psi_floor, self.psi_prior, self.b_ridge = psi_floor, psi_prior, b_ridge
         self.graph, self.gamma = graph, gamma
+        self.learn_scale = learn_scale
         self.device, self.dtype, self.seed = device, dtype, seed
         self.history = []
 
@@ -70,6 +71,7 @@ class TMCFA:
         self.B = torch.linalg.solve(X.T @ X + self.b_ridge * torch.eye(X.shape[1], device=self.device, dtype=self.dtype), X.T @ F).T
         self.alpha = [torch.ones(len(bs.cols[v]), device=self.device, dtype=self.dtype) for v in range(V)]
         self.L_var = [torch.zeros_like(l) for l in self.L]
+        self.s2 = torch.ones(bs.K, device=self.device, dtype=self.dtype)
         if self.ard:
             self._update_alpha(data)
 
@@ -77,9 +79,9 @@ class TMCFA:
     def e_step(self, data, return_ll=False):
         bs = self.bs
         N, K = data.N, bs.K
-        P = torch.eye(K, device=self.device, dtype=self.dtype).repeat(N, 1, 1)
+        P = torch.diag(1.0 / self.s2).repeat(N, 1, 1)
         a = data.X @ self.B.T  # prior mean (N, K)
-        h = a.clone()
+        h = a / self.s2
         g = torch.zeros(N, K, device=self.device, dtype=self.dtype)
         quad = torch.zeros(N, device=self.device, dtype=self.dtype)
         logdet_psi = torch.zeros(N, device=self.device, dtype=self.dtype)
@@ -106,7 +108,7 @@ class TMCFA:
             return mean, cov
         logdetP = 2 * torch.log(torch.diagonal(Lc, dim1=1, dim2=2)).sum(1)
         Pg = torch.cholesky_solve(g[:, :, None], Lc)[:, :, 0]
-        ll = -0.5 * (logdet_psi + logdetP + quad - (g * Pg).sum(1))
+        ll = -0.5 * (logdet_psi + logdetP + torch.log(self.s2).sum() + quad - (g * Pg).sum(1))
         return mean, cov, ll
 
     # ------------------------------------------------------------------ M-step
@@ -160,8 +162,22 @@ class TMCFA:
             self.psi[v] = ((sse + 2 * b_p) / (n_obs + 2 * a_p)).clamp(min=self.psi_floor)
         X = data.X
         d = X.shape[1]
-        ridge = self.b_ridge * torch.eye(d, device=self.device, dtype=self.dtype)
-        self.B = torch.linalg.solve(X.T @ X + ridge, X.T @ mean).T
+        eye = torch.eye(d, device=self.device, dtype=self.dtype)
+        # B_k ~ N(0, b_ridge^-1 I); per factor ridge regression with prior variance s2_k
+        A = X.T @ X + self.b_ridge * self.s2[:, None, None] * eye  # (K, d, d)
+        self.B = torch.linalg.solve(A, (X.T @ mean).T[:, :, None])[:, :, 0]
+        if self.learn_scale:
+            dv = torch.diagonal(cov, dim1=1, dim2=2)
+            self.s2 = (dv + (mean - X @ self.B.T) ** 2).mean(0).clamp(min=1e-4)
+            # fix the scale of each factor (unit second moment across samples); a reparameterization that
+            # removes the trade-off between loading scale (penalized by ARD) and covariate effects B
+            q = torch.sqrt(dv.mean(0) + mean.var(0) + 1e-12)
+            self.B = self.B / q[:, None]
+            self.s2 = self.s2 / q ** 2
+            for v in range(data.V):
+                c = bs.cols[v].to(self.device)
+                self.L[v] = self.L[v] * q[c][None, :]
+                self.L_var[v] = self.L_var[v] * (q[c] ** 2)[None, :]
         if self.ard:
             self._update_alpha(data)
 
@@ -314,7 +330,7 @@ class TMCFA:
         return res
 
     def state_dict(self):
-        sd = {"B": self.B}
+        sd = {"B": self.B, "s2": self.s2}
         for v in range(len(self.L)):
             sd[f"L{v}"], sd[f"mu{v}"], sd[f"psi{v}"], sd[f"alpha{v}"] = self.L[v], self.mu[v], self.psi[v], self.alpha[v]
         sd["mean"], sd["cov"] = self.mean, self.cov

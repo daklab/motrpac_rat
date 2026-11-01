@@ -33,6 +33,8 @@ ens2sym = f2g.dropna(subset=["ensembl_gene", "gene_symbol"]).drop_duplicates("en
 libs = load_gene_sets("data/genesets", args.libs.split(","))
 full = pd.read_parquet(f"{args.fit}/full_loadings.parquet")
 omes = args.omes.split(",")
+fac = pd.read_csv(f"{args.fit}/factors.tsv", sep="\t")
+active = set(fac.loc[fac["active"], "factor"])
 
 
 def human_genes(view, fids):
@@ -61,7 +63,10 @@ for view, sub in full.groupby("view", sort=False):
         rankings[t] = (sub[f"female_8w_{t}"] + sub[f"male_8w_{t}"]) / 2
     for c in sub.columns:
         if c.startswith("load_"):
-            rankings[c] = sub[c]
+            blk = c[5:].split(".")[0]
+            fname = ("S" if blk == "S" else f"T:{view.split('_', 1)[1]}") + "." + c.split(".")[-1]
+            if fname in active:
+                rankings[c] = sub[c]
     for name, sc in rankings.items():
         if (view, name) in done or np.nanstd(sc.values) < 1e-10:
             continue

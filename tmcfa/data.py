@@ -78,13 +78,18 @@ def design_matrix(rats, interaction=True):
     return pd.DataFrame(cols, index=rats.index)
 
 
-def load_processed(root, views=None, interaction=True):
-    """Load output of scripts/01_prepare_data.py."""
+SEX_SPECIFIC = ("TESTES", "OVARY")
+
+
+def load_processed(root, views=None, interaction=True, exclude_tissues=SEX_SPECIFIC):
+    """Load output of scripts/01_prepare_data.py. Sex-specific tissues are excluded by default
+    (sex is collinear with the intercept within them)."""
     import os
 
     rats = pd.read_csv(os.path.join(root, "rats.tsv.gz"), sep="\t", dtype={"pid": str}).set_index("pid")
     ft = pd.read_csv(os.path.join(root, "features.tsv.gz"), sep="\t", low_memory=False)
     names = list(dict.fromkeys(ft["view"])) if views is None else views
+    names = [v for v in names if v.split("_", 1)[1] not in exclude_tissues]
     Y, M, ome, tissue, fids = [], [], [], [], []
     for v in names:
         df = pd.read_parquet(os.path.join(root, f"Y_{v}.parquet")).reindex(rats.index)

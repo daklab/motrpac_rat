@@ -1,0 +1,124 @@
+"""Real-data benchmarks on MoTrPAC PASS1B.
+
+1. Held-out view prediction: 15% of observed (rat, view) pairs masked, 5 random splits. Per-view R^2.
+2. Training-effect estimation under structured missingness: for a set of target omes, the data of half of the
+   animals (split within sex x group) is hidden in every target view (these animals keep their other views).
+   Sex-specific training effects estimated by each method are compared with per-feature OLS effects computed on
+   the hidden half only, which has noise independent of the training data.
+"""
+import argparse
+import os
+import sys
+import time
+import warnings
+
+import numpy as np
+import pandas as pd
+import torch
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+from tmcfa.convex import ConvexTMCFA
+from tmcfa.data import holdout_masks, load_processed
+from tmcfa.graph import build_edges
+from tmcfa.metrics import contrast_matrix, covariate_predict, heldout_r2, ols_effects
+from tmcfa.model_em import TMCFA, build_graph
+from tmcfa.pvae import fit_pvae
+
+warnings.filterwarnings("ignore")
+ap = argparse.ArgumentParser()
+ap.add_argument("--splits", type=int, default=5)
+ap.add_argument("--c", type=float, default=0.5)
+ap.add_argument("--gamma", type=float, default=10.0)
+ap.add_argument("--pvae_steps", type=int, default=3000)
+ap.add_argument("--task", default="both")
+args = ap.parse_args()
+os.makedirs("results", exist_ok=True)
+
+d = load_processed("data/processed")
+G = build_graph(build_edges(d.extra["features"], d.view_names, d.feature_ids), d.p)
+C, cnames = contrast_matrix(d.covariate_names)
+all_coef = list(range(d.X.shape[1]))
+
+
+def methods():
+    yield "tMCFA", lambda x: TMCFA(10, 5, 5, 5).fit(x)
+    yield "tMCFA + graph", lambda x: TMCFA(10, 5, 5, 5, graph=G, gamma=args.gamma).fit(x)
+    yield "MCFA", lambda x: TMCFA(10, 0, 0, 5).fit(x)
+    yield "FA per view", lambda x: TMCFA(0, 0, 0, 5).fit(x)
+    yield "Convex", lambda x: ConvexTMCFA(c=args.c).fit(x, n_iter=300)
+    yield "Partial VAE", lambda x: fit_pvae(x, n_steps=args.pvae_steps, k_shared=10, k_ome=5, k_tissue=5, k_view=5)
+
+
+def predict(name, m, x):
+    return m.predict() if name == "Convex" else m.predict(x)
+
+
+def effects(name, m, x):
+    e = m.effects(x, all_coef) if name == "Convex" else m.effects(all_coef)
+    return [t.detach().cpu().double().numpy() @ C for t in e]
+
+
+# ---------------------------------------------------------------- 1. held-out views
+if args.task in ("both", "heldout"):
+    out = "results/real_heldout.tsv"
+    rows = pd.read_csv(out, sep="\t").to_dict("records") if os.path.exists(out) else []
+    done = {(r["method"], r["split"]) for r in rows}
+    for s in range(args.splits):
+        tr, te = holdout_masks(d, frac_views=0.15, seed=s)
+        dtr = d.with_masks(tr)
+        cands = list(methods()) + [("Covariates only", None)]
+        for name, fn in cands:
+            if (name, s) in done:
+                continue
+            t0 = time.time()
+            if fn is None:
+                pred = covariate_predict(dtr.Y, dtr.M, dtr.X)
+            else:
+                m = fn(dtr)
+                pred = predict(name, m, dtr)
+            r2v = heldout_r2(pred, d.Y, tr, te, per_view=True)
+            tot = heldout_r2(pred, d.Y, tr, te)
+            for v, val in enumerate(r2v):
+                rows.append(dict(method=name, split=s, view=d.view_names[v], ome=d.ome[v], tissue=d.tissue[v],
+                                 r2=val, r2_pooled=tot, time=time.time() - t0))
+            print(name, s, round(tot, 4), round(time.time() - t0, 1), flush=True)
+            pd.DataFrame(rows).to_csv(out, sep="\t", index=False)
+            torch.cuda.empty_cache()
+
+# ---------------------------------------------------------------- 2. effect estimation
+if args.task in ("both", "effects"):
+    out = "results/real_effects.tsv"
+    rows = pd.read_csv(out, sep="\t").to_dict("records") if os.path.exists(out) else []
+    done = {(r["method"], r["split"], r["target"]) for r in rows}
+    rats = d.extra["rats"]
+    for target in ["PROT", "PHOSPHO", "TRNSCRPT"]:
+        tv = [v for v in range(d.V) if d.ome[v] == target]
+        for s in range(3):
+            # split animals in half within each sex x group cell; target views of one half are hidden,
+            # effects estimated from the remaining data are compared with OLS effects on the hidden half
+            rng = np.random.default_rng(500 + s)
+            hide = np.zeros(d.N, dtype=bool)
+            for _, idx in rats.reset_index().groupby(["sex", "group"]).groups.items():
+                idx = rng.permutation(np.asarray(idx))
+                hide[idx[: len(idx) // 2 + rng.integers(0, 2) * (len(idx) % 2)]] = True
+            hide = torch.tensor(hide)
+            masks = [m * (~hide)[:, None].float() if v in tv else m for v, m in enumerate(d.M)]
+            dsub = d.with_masks(masks)
+            hmask = [m * hide[:, None].float() for m in d.M]
+            full = [e @ C for e in ols_effects([y * m for y, m in zip(d.Y, hmask)], hmask, d.X)]
+            for name, fn in list(methods()) + [("OLS (subsample)", None)]:
+                if (name, s, target) in done:
+                    continue
+                t0 = time.time()
+                if fn is None:
+                    est = [e @ C for e in ols_effects(dsub.Y, dsub.M, dsub.X)]
+                else:
+                    est = effects(name, fn(dsub), dsub)
+                for v in tv:
+                    a, b = est[v].ravel(), full[v].ravel()
+                    rows.append(dict(method=name, split=s, target=target, view=d.view_names[v], tissue=d.tissue[v],
+                                     corr=np.corrcoef(a, b)[0, 1], rmse=np.sqrt(np.mean((a - b) ** 2))))
+                print("effects", target, name, s, round(np.mean([r["corr"] for r in rows[-len(tv):]]), 3),
+                      round(time.time() - t0, 1), flush=True)
+                pd.DataFrame(rows).to_csv(out, sep="\t", index=False)
+                torch.cuda.empty_cache()

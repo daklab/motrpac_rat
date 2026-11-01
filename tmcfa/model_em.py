@@ -20,11 +20,11 @@ from .blocks import BlockStructure
 
 
 class TMCFA:
-    def __init__(self, k_shared=10, k_ome=5, k_tissue=5, k_view=3, ard="block", a0=1e-3, b0=1e-3,
-                 psi_floor=1e-2, psi_prior=(1.0, 0.1), b_ridge=1e-2, graph=None, gamma=0.0,
+    def __init__(self, k_shared=10, k_ome=5, k_tissue=5, k_view=3, ard="block", ard_var=False, a0=1e-3, b0=1e-3, alpha_max=1e8,
+                 psi_floor=1e-2, psi_prior=(1.0, 0.1), b_ridge=1.0, graph=None, gamma=0.0,
                  device="cuda", dtype=torch.float64, seed=0):
         self.k = dict(k_shared=k_shared, k_ome=k_ome, k_tissue=k_tissue, k_view=k_view)
-        self.ard, self.a0, self.b0 = ard, a0, b0
+        self.ard, self.a0, self.b0, self.ard_var, self.alpha_max = ard, a0, b0, ard_var, alpha_max
         self.psi_floor, self.psi_prior, self.b_ridge = psi_floor, psi_prior, b_ridge
         self.graph, self.gamma = graph, gamma
         self.device, self.dtype, self.seed = device, dtype, seed
@@ -69,6 +69,7 @@ class TMCFA:
         X = data.X
         self.B = torch.linalg.solve(X.T @ X + self.b_ridge * torch.eye(X.shape[1], device=self.device, dtype=self.dtype), X.T @ F).T
         self.alpha = [torch.ones(len(bs.cols[v]), device=self.device, dtype=self.dtype) for v in range(V)]
+        self.L_var = [torch.zeros_like(l) for l in self.L]
         if self.ard:
             self._update_alpha(data)
 
@@ -147,7 +148,10 @@ class TMCFA:
                 b = b.clone()
                 b[:, 1:] += self.gamma * psi[:, None] * NS[off[v]:off[v + 1]][:, c] * dmask[None, :]
             A_reg = A + torch.diag_embed(R)
-            w = torch.linalg.solve(A_reg, b[:, :, None])[:, :, 0]
+            Lc = torch.linalg.cholesky(A_reg)
+            w = torch.cholesky_solve(b[:, :, None], Lc)[:, :, 0]
+            if self.ard_var:  # posterior variance of loadings, Var(w_i) = psi_i (A_i + R_i)^-1
+                self.L_var[v] = psi[:, None] * torch.diagonal(torch.cholesky_inverse(Lc), dim1=1, dim2=2)[:, 1:]
             self.mu[v] = w[:, 0]
             self.L[v] = w[:, 1:]
             n_obs = Mv.sum(0)
@@ -165,7 +169,7 @@ class TMCFA:
         if self.ard == "view":
             for v in range(data.V):
                 p = data.p[v]
-                self.alpha[v] = ((p + 2 * self.a0) / ((self.L[v] ** 2).sum(0) + 2 * self.b0)).clamp(max=1e8)
+                self.alpha[v] = ((p + 2 * self.a0) / ((self.L[v] ** 2 + self.L_var[v]).sum(0) + 2 * self.b0)).clamp(max=self.alpha_max)
             return
         # 'block': one precision per latent factor, pooled over all views loading on its block
         num = torch.zeros(self.bs.K, device=self.device, dtype=self.dtype)
@@ -173,8 +177,8 @@ class TMCFA:
         for v in range(data.V):
             c = self.bs.cols[v].to(self.device)
             num[c] += data.p[v]
-            den[c] += (self.L[v] ** 2).sum(0)
-        alpha = ((num + 2 * self.a0) / (den + 2 * self.b0)).clamp(max=1e8)
+            den[c] += (self.L[v] ** 2 + self.L_var[v]).sum(0)
+        alpha = ((num + 2 * self.a0) / (den + 2 * self.b0)).clamp(max=self.alpha_max)
         for v in range(data.V):
             self.alpha[v] = alpha[self.bs.cols[v].to(self.device)]
 
@@ -196,6 +200,27 @@ class TMCFA:
             self.m_step(data, mean, cov)
         self.mean, self.cov = self.e_step(data)
         return self
+
+    def project_features(self, v, Ynew, Mnew):
+        """Loadings for additional features of view v (N x q data, mask) given the fitted latent posterior:
+        one M-step with the fitted ARD precisions. Returns (mu (q,), Lambda (q, K_v), psi (q,))."""
+        Ynew = Ynew.to(self.device, self.dtype)
+        Mnew = Mnew.to(self.device, self.dtype)
+        c = self.bs.cols[v].to(self.device)
+        N = Ynew.shape[0]
+        Ef = torch.cat([torch.ones(N, 1, device=self.device, dtype=self.dtype), self.mean[:, c]], 1)
+        Et = Ef[:, :, None] * Ef[:, None, :]
+        Et[:, 1:, 1:] += self.cov[:, c[:, None], c[None, :]]
+        A = torch.einsum("np,nkl->pkl", Mnew, Et)
+        b = (Mnew * Ynew).T @ Ef
+        reg = torch.cat([torch.full((1,), 1e-6, device=self.device, dtype=self.dtype), self.alpha[v]])
+        psi = torch.ones(Ynew.shape[1], device=self.device, dtype=self.dtype)
+        for _ in range(10):  # alternate loadings and noise variance
+            w = torch.linalg.solve(A + torch.diag_embed(psi[:, None] * reg[None, :]), b[:, :, None])[:, :, 0]
+            sse = (Mnew * Ynew ** 2).sum(0) - 2 * (w * b).sum(1) + torch.einsum("pk,pkl,pl->p", w, A, w)
+            a_p, b_p = self.psi_prior
+            psi = ((sse + 2 * b_p) / (Mnew.sum(0) + 2 * a_p)).clamp(min=self.psi_floor)
+        return w[:, 0], w[:, 1:], psi
 
     def loglik(self, data):
         data = self._prep(data)

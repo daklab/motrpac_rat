@@ -85,8 +85,14 @@ views = {}
 ft_rows = []
 
 
+full_views = {}
+
+
 def add_view(ome, tissue, M, n_top):
     tissue = tissue.replace("-", "")
+    if ome in ("TRNSCRPT", "PROT", "PHOSPHO"):
+        F = select(M, None)
+        full_views[f"{ome}_{tissue}"] = (F - F.mean(0)) / F.std(0)
     M = select(M, n_top)
     # drop animals flagged as outliers for this (tissue, assay) when indexed by pid
     bad = [pid for pid in M.index if (pid, tissue, ome) in outlier_pid_tissue]
@@ -151,6 +157,9 @@ rats.reset_index().to_csv(f"{OUT}/rats.tsv.gz", sep="\t", index=False)
 ft.to_csv(f"{OUT}/features.tsv.gz", sep="\t", index=False)
 for name, Z in views.items():
     Z.reindex(all_pids).to_parquet(f"{OUT}/Y_{name}.parquet")
+os.makedirs(f"{OUT}/full", exist_ok=True)
+for name, F in full_views.items():
+    F.reindex(all_pids).to_parquet(f"{OUT}/full/Y_{name}.parquet")
 
 # published differential analysis for selected features (non-ATAC/METHYL views)
 da_rows = []

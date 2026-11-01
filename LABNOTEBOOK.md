@@ -1,0 +1,30 @@
+# Lab notebook: tensor MCFA for MoTrPAC PASS1B
+
+## Data (scripts/01_prepare_data.py)
+- Source: MoTrPAC `MotrpacRatTraining6moData` (normalized data, DA tables, feature-to-gene maps) plus full ATAC normalized data from the package's external bucket.
+- Animals aligned on `pid` across all (ome, tissue) views. 71 animals (6-month-old F344 rats; control, 1w, 2w, 4w, 8w endurance training; both sexes). Outlier vials from `OUTLIERS` removed.
+- 8 omes: RNA, ATAC, protein, phospho, acetyl, ubiquityl, metabolomics, immunoassay. 81 views total, 75 after excluding testes/ovary (see below).
+- Feature selection: features with <=20% missing; top 2000 by variance for RNA/protein/ATAC, 1500 for PTMs, all metabolites/immunoassay analytes. Each feature standardized. Full (unselected) RNA/protein/phospho matrices also saved for projecting loadings onto all genes.
+- Missingness is structured: RNA/ATAC ~50 animals, proteomics ~60, immunoassay 30 (15 per sex-specific tissue), metabolomics 25-50.
+- Covariates chi_n (d=10): intercept, male, group dummies (1w,2w,4w,8w), male x group.
+
+## Model components (tmcfa/)
+- `blocks.py`: latent blocks S (all views), O:ome, T:tissue (only when >=2 views share the ome/tissue), V:view.
+- `model_em.py` (tMCFA): y_n^v = mu_v + Lambda_v f_n[blocks(v)] + eps, f_n ~ N(B chi_n, diag(s2)), diagonal Psi_v. Exact E-step with element-wise missingness (per-sample K x K posterior; K ~ 500), M-step per-feature ridge solves (batched on GPU, float64). Block-pooled ARD on loading columns. Optional guidance-graph Laplacian penalty in the M-step (RNA-protein, RNA-ATAC promoter, protein-PTM links within tissue; 6430 edges). `project_features` gives loadings for unselected features given the fitted posterior.
+- `convex.py`: overlapping-group nuclear-norm decomposition (shared, ome, tissue, view components each N x P; nuclear norm over column-concatenated views of each group), lam_b = c (sqrt(N_b)+sqrt(P_b)), FISTA with restart.
+- `pvae.py`: partial VAE (point-net encoder over observed elements with learned feature embeddings), pooled per view, then summed over views of each latent block; block-type heads give q(f_b); linear structured decoder identical to tMCFA; ARD on decoder columns; random view/element dropout of encoder inputs.
+- `simulate.py`: generative tMCFA simulator using the real view structure, covariates and view-level missingness.
+- `metrics.py`, `enrich.py` (gseapy prerank on human orthologs), `graph.py`, `plotting.py`.
+
+## Findings / decisions log
+- 2026-11-01. EM without ARD is monotone in marginal log-likelihood (sanity check). On simulated data, block-pooled ARD is robust to over-specified dimensions while per-view ARD fails (shared block absorbs everything).
+- Simulation (p=100/view): tMCFA held-out-view relative error 0.36 vs partial VAE 0.48 vs convex 0.65; tMCFA best block recovery except V.
+- Real data, point-estimate ARD: B and loadings trade off scale (ARD rewards lambda -> 0 with log penalty while B grows unpenalized); with an N(0,1) prior on B it still occurs because the ARD log-reward grows with p. Consequence: training-associated factors become near-deterministic functions of the design (large B), so tMCFA acts as a structured reduced-rank regression for training effects plus a residual factor model. F-tests of posterior factor means against covariates are therefore circular -> inference by within-sex permutation of training group (scripts/06_permutation.py).
+- Alternatives tried and rejected (held-out-view R^2 on a tuning split, seed 99): variational ARD (E[lambda^2]) 0.03-0.07; bounded alpha (alpha_max 10-1000) overfits (-0.3 to -0.7); per-factor prior variance with unit-scale renormalization (PX-style) removes pruning entirely and overfits (-0.8); fixed small dimensions without ARD (1-5 per block) -0.2 to -0.6.
+- Sex-specific tissues (testes, ovary) cause exploding predictions (sex collinear with intercept); excluded.
+- Noise variances collapse in small views (immunoassay n=30); psi floor 0.1 + inverse-gamma(5, 2.5) prior.
+- Remaining failure mode: animals whose observed views place them at the extremes of an ome-level factor (3-5 population SD, precisely estimated) receive extrapolated predictions in held-out views. Linear EM models are less robust here than the amortized partial VAE.
+- Key baseline: a sex-only covariate predictor reaches held-out R^2 0.10, so individual-level cross-view covariation beyond sex is weak at N=71; sex+group covariates overfit (R^2 -0.05).
+- Guidance graph: gamma in {1,10,100} changes held-out R^2 by <0.003 (negligible).
+- Convex model: best c ~0.05-0.1 (held-out R^2 0.09).
+- Final tMCFA configuration: dims (10,5,5,5), block ARD, B ~ N(0,1), psi floor 0.1.

@@ -38,6 +38,8 @@ def fig_data():
     ft = pd.read_csv("data/processed/features.tsv.gz", sep="\t", low_memory=False)
     rows = []
     for v, sub in ft.groupby("view"):
+        if sub.tissue.iloc[0] in ("TESTES", "OVARY"):
+            continue
         y = pd.read_parquet(f"data/processed/Y_{v}.parquet")
         rows.append(dict(view=v, ome=sub.ome.iloc[0], tissue=sub.tissue.iloc[0], p=len(sub),
                          n=int((y.notna().mean(1) > 0).sum())))

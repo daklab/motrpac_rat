@@ -1,0 +1,241 @@
+"""Partial VAE (Ma et al. 2019, EDDI) adapted to tensor-structured multi-view data.
+
+Encoder: each observed element (feature i of view v) is embedded as s_i = [y_i, e_i] with a learned feature
+embedding e_i, passed through a shared network h, and pooled (mean) within each view (point-net / PNP encoder,
+which handles arbitrary missing features). View summaries are then summed over the views that share each latent
+block, so that the shared block pools all observed views, an ome block pools the observed views of that ome, a
+tissue block pools that tissue, and a view block uses only its view. A block-type specific network with a learned
+block embedding maps the pooled summary (and covariates) to a Gaussian q(f_b | y_obs).
+
+Decoder: identical to tMCFA, y_v = mu_v + Lambda_v f[blocks(v)] + eps, eps ~ N(0, Psi_v), with
+prior f ~ N(B chi, I) and block-pooled ARD priors on the loadings (closed-form alpha updates).
+Training maximizes the ELBO with additional random view/element dropout of the encoder input (as in the partial VAE).
+"""
+import math
+
+import numpy as np
+import torch
+import torch.nn as nn
+
+from .blocks import BlockStructure
+
+
+class PartialVAE(nn.Module):
+    def __init__(self, data, k_shared=10, k_ome=5, k_tissue=5, k_view=3, d_emb=16, hidden=64, block_emb=8,
+                 ard=True, decoder="linear", dec_hidden=64):
+        super().__init__()
+        self.bs = bs = BlockStructure(data.ome, data.tissue, k_shared, k_ome, k_tissue, k_view)
+        self.p = data.p
+        V, P, d = data.V, sum(data.p), data.X.shape[1]
+        self.register_buffer("view_of", torch.cat([torch.full((p,), v, dtype=torch.long) for v, p in enumerate(data.p)]))
+        self.emb = nn.Parameter(0.1 * torch.randn(P, d_emb))
+        self.h = nn.Sequential(nn.Linear(d_emb + 1, hidden), nn.ReLU(), nn.Linear(hidden, hidden), nn.ReLU())
+        # view -> block membership matrix (n_blocks x V)
+        self.block_names = [b[0] for b in bs.blocks]
+        memb = torch.zeros(len(bs.blocks), V)
+        for v in range(V):
+            for b in bs.view_blocks[v]:
+                memb[self.block_names.index(b[0])][v] = 1
+        self.register_buffer("memb", memb)
+        self.block_emb = nn.Parameter(0.1 * torch.randn(len(bs.blocks), block_emb))
+        kmax = max(b[3] for b in bs.blocks)
+        self.kmax = kmax
+        self.heads = nn.ModuleDict({t: nn.Sequential(nn.Linear(hidden + 1 + d + block_emb, hidden), nn.ReLU(),
+                                                     nn.Linear(hidden, 2 * kmax)) for t in "SOTV"})
+        self.block_type = [b[1] for b in bs.blocks]
+        self.block_size = [b[3] for b in bs.blocks]
+        self.block_start = [b[2] for b in bs.blocks]
+        for t in "SOTV":
+            self.register_buffer(f"type_idx_{t}", torch.tensor([i for i, bt in enumerate(self.block_type) if bt == t], dtype=torch.long))
+        # decoder
+        self.decoder_type = decoder
+        Wmask = torch.zeros(P, bs.K)
+        off = np.cumsum([0] + list(data.p))
+        for v in range(V):
+            Wmask[off[v]:off[v + 1], bs.cols[v]] = 1
+        self.register_buffer("Wmask", Wmask)
+        self.offsets = off
+        self.W = nn.Parameter(0.1 * torch.randn(P, bs.K))
+        self.mu = nn.Parameter(torch.zeros(P))
+        self.log_psi = nn.Parameter(torch.zeros(P))
+        # latent k -> (block index, position within block)
+        blk_k = torch.zeros(bs.K, dtype=torch.long)
+        pos_k = torch.zeros(bs.K, dtype=torch.long)
+        for i, b in enumerate(bs.blocks):
+            blk_k[b[2]:b[2] + b[3]] = i
+            pos_k[b[2]:b[2] + b[3]] = torch.arange(b[3])
+        self.register_buffer("blk_k", blk_k)
+        self.register_buffer("pos_k", pos_k)
+        if decoder == "mlp":  # nonlinear residual decoder on top of the linear one
+            self.dec_mlp = nn.ModuleList([nn.Sequential(nn.Linear(len(bs.cols[v]), dec_hidden), nn.Tanh(),
+                                                        nn.Linear(dec_hidden, p)) for v, p in enumerate(data.p)])
+        self.B = nn.Parameter(torch.zeros(bs.K, d))
+        self.ard = ard
+        self.register_buffer("alpha", torch.ones(bs.K))
+        for v in range(V):
+            self.register_buffer(f"cols{v}", bs.cols[v])
+
+    @property
+    def type_idx(self):
+        return {t: getattr(self, f"type_idx_{t}") for t in "SOTV"}
+
+    @property
+    def L(self):
+        Wm = self.W * self.Wmask
+        return [Wm[self.offsets[v]:self.offsets[v + 1], getattr(self, f"cols{v}")] for v in range(len(self.p))]
+
+    # -------------------------------------------------------------- encoder
+    def encode(self, Ycat, Mcat, X):
+        N, P = Ycat.shape
+        s = torch.cat([Ycat[:, :, None], self.emb[None].expand(N, -1, -1)], -1)
+        hs = self.h(s) * Mcat[:, :, None]  # (N, P, H)
+        V = len(self.p)
+        H = hs.shape[-1]
+        sums = torch.zeros(N, V, H, device=Ycat.device).index_add_(1, self.view_of, hs)
+        cnt = torch.zeros(N, V, device=Ycat.device).index_add_(1, self.view_of, Mcat)
+        cv = sums / cnt.clamp(min=1)[:, :, None]
+        vobs = (cnt > 0).float()
+        cb = torch.einsum("bv,nvh->nbh", self.memb, cv)  # (N, nblocks, H)
+        nb = torch.einsum("bv,nv->nb", self.memb, vobs)
+        cb = cb / nb.clamp(min=1)[:, :, None]
+        nbs = torch.log1p(nb)[:, :, None]
+        nblk = len(self.block_names)
+        inp = torch.cat([cb, nbs, X[:, None, :].expand(-1, nblk, -1), self.block_emb[None].expand(N, -1, -1)], -1)
+        out = torch.zeros(N, nblk, 2 * self.kmax, device=Ycat.device)
+        for t in "SOTV":
+            idx = self.type_idx[t]
+            if len(idx):
+                out = out.index_copy(1, idx, self.heads[t](inp[:, idx]))
+        mean = out[:, self.blk_k, self.pos_k]
+        logv = out[:, self.blk_k, self.kmax + self.pos_k].clamp(-10, 5)
+        # posterior = prior when no view of the block is observed
+        prior = X @ self.B.T
+        blk_obs = (nb[:, self.blk_k] > 0).float()
+        mean = blk_obs * mean + (1 - blk_obs) * prior
+        logv = blk_obs * logv
+        return mean, logv
+
+    def decode_cat(self, f):
+        y = self.mu + f @ (self.W * self.Wmask).T
+        if self.decoder_type == "mlp":
+            y = y + torch.cat([self.dec_mlp[v](f[:, getattr(self, f"cols{v}")]) for v in range(len(self.p))], 1)
+        return y
+
+    def decode(self, f):
+        y = self.decode_cat(f)
+        return [y[:, self.offsets[v]:self.offsets[v + 1]] for v in range(len(self.p))]
+
+    def elbo(self, Ycat, Mcat, X, Ycat_in, Mcat_in, n_samples=1):
+        mean, logv = self.encode(Ycat_in, Mcat_in, X)
+        prior = X @ self.B.T
+        kl = 0.5 * ((logv.exp() + (mean - prior) ** 2) - 1 - logv).sum()
+        rec = 0.0
+        lp = self.log_psi
+        for _ in range(n_samples):
+            f = mean + torch.randn_like(mean) * (0.5 * logv).exp()
+            yh = self.decode_cat(f)
+            rec = rec + 0.5 * (Mcat * ((Ycat - yh) ** 2 * torch.exp(-lp) + lp + math.log(2 * math.pi))).sum()
+        rec = rec / n_samples
+        reg = 0.5 * ((self.W * self.Wmask) ** 2 * self.alpha[None, :]).sum()
+        return rec + kl + reg, rec, kl
+
+    @torch.no_grad()
+    def update_alpha(self, a0=1e-3, b0=1e-3):
+        num = self.Wmask.sum(0)
+        den = ((self.W * self.Wmask) ** 2).sum(0)
+        self.alpha.copy_(((num + 2 * a0) / (den + 2 * b0)).clamp(max=1e6))
+
+
+def fit_pvae(data, n_steps=3000, lr=5e-3, view_drop=0.2, elem_drop=0.2, device="cuda", seed=0, verbose=False,
+             ard_every=50, **kw):
+    torch.manual_seed(seed)
+    d = data.to(device)
+    model = PartialVAE(d, **kw).to(device)
+    # initialize B to zero, loadings small; optimizer
+    opt = torch.optim.Adam(model.parameters(), lr=lr)
+    sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, n_steps)
+    Ycat, Mcat = d.concat()
+    view_of = model.view_of
+    hist = []
+    for step in range(n_steps):
+        # partial-VAE style artificial missingness on the encoder input
+        keep_view = (torch.rand(d.N, d.V, device=device) > view_drop).float()
+        keep = keep_view[:, view_of] * (torch.rand_like(Mcat) > elem_drop).float()
+        Min = Mcat * keep
+        loss, rec, kl = model.elbo(Ycat, Mcat, d.X, Ycat * Min, Min)
+        opt.zero_grad()
+        loss.backward()
+        opt.step()
+        sched.step()
+        if model.ard and step > 0 and step % ard_every == 0:
+            model.update_alpha()
+        hist.append(loss.item())
+        if verbose and step % 200 == 0:
+            print(step, loss.item(), rec.item(), kl.item(), flush=True)
+    model.history = hist
+    model.eval()
+    return PVAEWrapper(model, device)
+
+
+class PVAEWrapper:
+    """Common prediction interface (matching TMCFA)."""
+
+    def __init__(self, model, device):
+        self.model, self.device = model, device
+        self.bs = model.bs
+
+    @torch.no_grad()
+    def transform(self, data):
+        d = data.to(self.device)
+        Ycat, Mcat = d.concat()
+        return self.model.encode(Ycat, Mcat, d.X)[0]
+
+    @torch.no_grad()
+    def predict(self, data, blocks=None):
+        f = self.transform(data)
+        if blocks is None:
+            return self.model.decode(f)
+        return self.block_components(data, f=f, types=blocks, summed=True)
+
+    @torch.no_grad()
+    def block_components(self, data, f=None, types="SOTV", summed=False):
+        if f is None:
+            f = self.transform(data)
+        comps = {t: [] for t in types}
+        Ls = self.model.L
+        for v in range(len(self.model.p)):
+            c = self.bs.cols[v].to(self.device)
+            for t in types:
+                acc = torch.zeros(f.shape[0], self.model.p[v], device=self.device)
+                for name, pos in self.bs.view_block_pos[v].items():
+                    if self.bs.block_type_of(name) == t:
+                        pos = pos.to(self.device)
+                        acc += f[:, c[pos]] @ Ls[v][:, pos].T
+                comps[t].append(acc)
+        if summed:
+            return [sum(comps[t][v] for t in types) for v in range(len(self.model.p))]
+        return comps
+
+    @torch.no_grad()
+    def effects(self, coef_idx):
+        out = []
+        Ls = self.model.L
+        for v in range(len(self.model.p)):
+            c = self.bs.cols[v].to(self.device)
+            out.append(Ls[v] @ self.model.B[c][:, coef_idx])
+        return out
+
+    @torch.no_grad()
+    def variance_explained(self, data):
+        import pandas as pd
+        d = data.to(self.device)
+        comps = self.block_components(d)
+        rows = []
+        for v in range(d.V):
+            mu_v = self.model.mu[self.model.offsets[v]:self.model.offsets[v + 1]]
+            tot = ((d.Y[v] - mu_v) ** 2 * d.M[v]).sum().item()
+            row = {"view": d.view_names[v] if d.view_names else v, "ome": d.ome[v], "tissue": d.tissue[v]}
+            for t in "SOTV":
+                row[t] = ((comps[t][v] ** 2) * d.M[v]).sum().item() / max(tot, 1e-12)
+            rows.append(row)
+        return pd.DataFrame(rows)

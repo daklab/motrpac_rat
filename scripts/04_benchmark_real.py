@@ -23,11 +23,15 @@ from tmcfa.graph import build_edges
 from tmcfa.metrics import contrast_matrix, covariate_predict, heldout_r2, ols_effects
 from tmcfa.model_em import TMCFA, build_graph
 from tmcfa.pvae import fit_pvae
+from tmcfa.hvae import fit_hvae
 
 warnings.filterwarnings("ignore")
 ap = argparse.ArgumentParser()
 ap.add_argument("--splits", type=int, default=5)
-ap.add_argument("--c", type=float, default=0.5)
+ap.add_argument("--c", type=float, default=0.1)
+ap.add_argument("--root", default="data/processed_sel")
+ap.add_argument("--tag", default="sel", help="suffix for output tables")
+ap.add_argument("--methods", default="tMCFA,MCFA,FA per view,Convex,Partial VAE,Hierarchical VAE")
 ap.add_argument("--gamma", type=float, default=10.0)
 ap.add_argument("--pvae_steps", type=int, default=3000)
 ap.add_argument("--task", default="both")
@@ -35,19 +39,33 @@ ap.add_argument("--effect_splits", type=int, default=2)
 args = ap.parse_args()
 os.makedirs("results", exist_ok=True)
 
-d = load_processed("data/processed")
-G = build_graph(build_edges(d.extra["features"], d.view_names, d.feature_ids), d.p)
+d = load_processed(args.root)
+use = args.methods.split(",")
+G = build_graph(build_edges(d.extra["features"], d.view_names, d.feature_ids), d.p) if "tMCFA + graph" in use else None
+vi_path = os.path.join(args.root, "view_info.tsv")
+if os.path.exists(vi_path):  # per-view latent dimension for the hierarchical model: signal rank (MP)
+    vi = pd.read_csv(vi_path, sep="\t").set_index("view")
+    q = [max(1, int(vi.loc[v, "rank"])) for v in d.view_names]
+else:
+    q = [min(20, p) for p in d.p]
 C, cnames = contrast_matrix(d.covariate_names)
 all_coef = list(range(d.X.shape[1]))
 
 
 def methods():
-    yield "tMCFA", lambda x: TMCFA(10, 5, 5, 5).fit(x)
-    yield "tMCFA + graph", lambda x: TMCFA(10, 5, 5, 5, graph=G, gamma=args.gamma).fit(x)
-    yield "MCFA", lambda x: TMCFA(10, 0, 0, 5).fit(x)
-    yield "FA per view", lambda x: TMCFA(0, 0, 0, 5).fit(x)
-    yield "Convex", lambda x: ConvexTMCFA(c=args.c).fit(x, n_iter=300)
-    yield "Partial VAE", lambda x: fit_pvae(x, n_steps=args.pvae_steps, k_shared=10, k_ome=5, k_tissue=5, k_view=5)
+    cand = {
+        "tMCFA": lambda x: TMCFA(10, 5, 5, 5).fit(x),
+        "tMCFA + graph": lambda x: TMCFA(10, 5, 5, 5, graph=G, gamma=args.gamma).fit(x),
+        "MCFA": lambda x: TMCFA(10, 0, 0, 5).fit(x),
+        "FA per view": lambda x: TMCFA(0, 0, 0, 5).fit(x),
+        "Convex": lambda x: ConvexTMCFA(c=args.c).fit(x, n_iter=300),
+        "Partial VAE": lambda x: fit_pvae(x, n_steps=args.pvae_steps, k_shared=10, k_ome=5, k_tissue=5, k_view=5,
+                                          pool="ppca", ppca_iters=None),
+        "Hierarchical VAE": lambda x: fit_hvae(x, q, n_steps=args.pvae_steps, k_shared=10, k_ome=5, k_tissue=5,
+                                               k_view=5, decoder="mlp"),
+    }
+    for name in use:
+        yield name, cand[name]
 
 
 def predict(name, m, x):
@@ -55,13 +73,18 @@ def predict(name, m, x):
 
 
 def effects(name, m, x):
-    e = m.effects(x, all_coef) if name == "Convex" else m.effects(all_coef)
+    if name == "Convex":
+        e = m.effects(x, all_coef)
+    elif name in ("Partial VAE", "Hierarchical VAE"):  # decode-based (handles nonlinear decoders); columns as C
+        return [t.detach().cpu().double().numpy() for t in m.group_effects(x.covariate_names)]
+    else:
+        e = m.effects(all_coef)
     return [t.detach().cpu().double().numpy() @ C for t in e]
 
 
 # ---------------------------------------------------------------- 1. held-out views
 if args.task in ("both", "heldout"):
-    out = "results/real_heldout.tsv"
+    out = f"results/real_heldout_{args.tag}.tsv"
     rows = pd.read_csv(out, sep="\t").to_dict("records") if os.path.exists(out) else []
     done = {(r["method"], r["split"]) for r in rows}
     for s in range(args.splits):
@@ -82,13 +105,15 @@ if args.task in ("both", "heldout"):
             for v, val in enumerate(r2v):
                 rows.append(dict(method=name, split=s, view=d.view_names[v], ome=d.ome[v], tissue=d.tissue[v],
                                  r2=val, r2_pooled=tot, time=time.time() - t0))
-            print(name, s, round(tot, 4), round(time.time() - t0, 1), flush=True)
+            print(name, s, round(tot, 4), round(float(np.nanmean(r2v)), 4), round(time.time() - t0, 1), flush=True)
             pd.DataFrame(rows).to_csv(out, sep="\t", index=False)
+            del pred
+            m = None
             torch.cuda.empty_cache()
 
 # ---------------------------------------------------------------- 2. effect estimation
 if args.task in ("both", "effects"):
-    out = "results/real_effects.tsv"
+    out = f"results/real_effects_{args.tag}.tsv"
     rows = pd.read_csv(out, sep="\t").to_dict("records") if os.path.exists(out) else []
     done = {(r["method"], r["split"], r["target"]) for r in rows}
     rats = d.extra["rats"]

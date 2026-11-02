@@ -93,3 +93,18 @@ def select_features(Y, fdr=0.05, n_perm=1, seed=0, device="cuda", chunk=200000, 
     ranked = pv[order] * len(pv) / (np.arange(len(pv)) + 1)
     q[order] = np.minimum.accumulate(ranked[::-1])[::-1].clip(max=1)
     return dict(keep=q < fdr, communality=h, pvalue=pv, qvalue=q, rank=r, eigenvalues=ev, sigma2=sigma2)
+
+
+def view_ranks(data, min_rank=1, device="cuda"):
+    """MP signal rank of each view of a MultiViewData (observed rows, standardized, mean-imputed)."""
+    out = []
+    for Y, M in zip(data.Y, data.M):
+        rows = M.sum(1) > 0
+        Yv = torch.where(M[rows] > 0, Y[rows], torch.nan).cpu().numpy()
+        Yv = np.asarray(Yv, dtype=np.float64)
+        mu, sd = np.nanmean(Yv, 0), np.nanstd(Yv, 0)
+        sd[sd == 0] = 1
+        Z = np.nan_to_num((Yv - mu) / sd)
+        X = torch.tensor(Z, device=device, dtype=torch.float64)
+        out.append(max(min_rank, mp_rank(X - X.mean(0))[0]))
+    return out

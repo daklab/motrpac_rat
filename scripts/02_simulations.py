@@ -18,6 +18,8 @@ from tmcfa.data import holdout_masks, load_processed
 from tmcfa.metrics import block_rel_err, contrast_matrix, covariate_predict, effect_corr, heldout_r2, ols_effects
 from tmcfa.model_em import TMCFA
 from tmcfa.pvae import fit_pvae
+from tmcfa.hvae import fit_hvae
+from tmcfa.select import view_ranks
 from tmcfa.simulate import simulate
 
 warnings.filterwarnings("ignore")
@@ -44,7 +46,7 @@ if os.path.exists(args.out):
     done = set(zip(prev.noise, prev.nonlinear, prev.seed, prev.method))
 
 
-def record(method, s, seed, comps, pred, eff, dt, data, truth, tr, te):
+def record(method, s, seed, comps, pred, eff, dt, data, truth, tr, te, contrasted=False):
     r = dict(method=method, seed=seed, time=dt, **s)
     if comps is not None:
         r.update({f"err_{k}": v for k, v in block_rel_err(comps, truth["comp"], masks).items()})
@@ -54,7 +56,8 @@ def record(method, s, seed, comps, pred, eff, dt, data, truth, tr, te):
             sum((((truth["Ytrue"][v] - truth["Ytrue"][v].mean(0)) ** 2) * masks[v].numpy()).sum() for v in range(V))
     r["heldout_r2"] = heldout_r2(pred, data.Y, tr, te)
     true_eff = [truth["L"][v] @ truth["B"][truth["bs"].cols[v].numpy()] @ C for v in range(V)]
-    est = [(e.detach().cpu().double().numpy() if torch.is_tensor(e) else e) @ C for e in eff]
+    est = [(e.detach().cpu().double().numpy() if torch.is_tensor(e) else e) for e in eff]
+    est = est if contrasted else [e @ C for e in est]
     r["effect_corr"] = effect_corr(est, true_eff)
     print({k: (round(v, 3) if isinstance(v, float) else v) for k, v in r.items()}, flush=True)
     rows.append(r)
@@ -95,9 +98,16 @@ for s in settings:
 
         if not key("Partial VAE"):
             t0 = time.time()
-            pv = fit_pvae(dtr, n_steps=4000, k_shared=6, k_ome=3, k_tissue=3, k_view=3, seed=seed)
+            pv = fit_pvae(dtr, n_steps=4000, k_shared=6, k_ome=3, k_tissue=3, k_view=3, seed=seed, pool="ppca")
             record("Partial VAE", s, seed, pv.block_components(dtr), pv.predict(dtr), pv.effects(all_coef),
                    time.time() - t0, data, truth, tr, te)
+
+        if not key("Hierarchical VAE"):
+            t0 = time.time()
+            q = view_ranks(dtr)
+            hv = fit_hvae(dtr, q, n_steps=4000, k_shared=6, k_ome=3, k_tissue=3, k_view=3, seed=seed, decoder="mlp")
+            record("Hierarchical VAE", s, seed, hv.block_components(dtr), hv.predict(dtr),
+                   hv.group_effects(real.covariate_names), time.time() - t0, data, truth, tr, te, contrasted=True)
 
         if not key("Covariates only"):
             t0 = time.time()

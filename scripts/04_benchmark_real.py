@@ -61,6 +61,10 @@ def methods():
         "Convex": lambda x: ConvexTMCFA(c=args.c).fit(x, n_iter=300),
         "Partial VAE": lambda x: fit_pvae(x, n_steps=args.pvae_steps, k_shared=10, k_ome=5, k_tissue=5, k_view=5,
                                           pool="ppca", ppca_iters=None),
+        "tMCFA (decoupled E-step)": lambda x: TMCFA(10, 5, 5, 5, estep="bd").fit(x),
+        "Hierarchical VAE (decoupled)": lambda x: fit_hvae(x, q, n_steps=args.pvae_steps, k_shared=10, k_ome=5,
+                                                           k_tissue=5, k_view=5, encoder="hier",
+                                                           enc_kw=dict(residual=False)),
         "Hierarchical VAE": lambda x: fit_hvae(x, q, n_steps=args.pvae_steps, k_shared=10, k_ome=5, k_tissue=5,
                                                k_view=5, decoder="mlp"),
     }
@@ -75,7 +79,7 @@ def predict(name, m, x):
 def effects(name, m, x):
     if name == "Convex":
         e = m.effects(x, all_coef)
-    elif name in ("Partial VAE", "Hierarchical VAE"):  # decode-based (handles nonlinear decoders); columns as C
+    elif name.startswith(("Partial VAE", "Hierarchical VAE")):  # decode-based (handles nonlinear decoders); columns as C
         return [t.detach().cpu().double().numpy() for t in m.group_effects(x.covariate_names)]
     else:
         e = m.effects(all_coef)

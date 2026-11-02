@@ -38,3 +38,16 @@
 - With N=71 the cost is forming P (N P d^2), not the Cholesky (N n_blocks d^3); a PCG iteration costs about as much as forming P. Exact is faster up to d=64; PCG only saves memory. Use the exact solve.
 - Comparison on processed_sel (seed 99, mean per-view held-out R^2): convex 0.128, tMCFA 0.087, hVAE-MLP 0.045, cov-only 0.005, hVAE linear -0.042.
 - PPCA partial VAE (exact solve, linear decoder): mean per-view 0.164 (best; TRNSCRPT 0.157, IMMUNO 0.111), pooled 0.016 (ATAC -0.02). With MLP decoder: -0.531 (overfits, as with mean/attention pooling on the 2000-feature data).
+
+## Debugging the hierarchical VAE (held-out view R^2 0.07 vs partial VAE 0.15)
+Split seed 0, processed_sel, linear decoder, 3000 steps. frac = tr(Lambda Lambda^T) / (tr(Lambda Lambda^T) + tr D), median over views.
+| variant | frac | active factors | held-out mean-view R^2 |
+|---|---|---|---|
+| base | 0.015 | 109/475 | 0.031 |
+| ARD from step 1500 | 0.15 | 306 | -0.42 |
+| no ARD | 0.34 | 475 | -0.61 |
+| D_v ~ IG(2, 0.05) | 0.14 | 210 | -0.16 |
+| D_v = 0.1 | 0.96 | 353 | -1.00 |
+| D_v = 0.01 | 0.99 | 410 | -1.86 |
+| D_v = 0.1, k_view 10 | 0.96 | 540 | -0.43 |
+In-sample R^2 is 0.83 in every case. The learned D_v acts as unpenalized view-private factors and absorbs most embedding variance; forcing variance through the factors keeps hundreds of factors active (ARD on q_v rows is weak) and overfits. Hypothesis under test: the partial VAE trains with view/element dropout on the encoder input, which makes part of its objective held-out-view prediction; the hVAE was trained with view_drop=0.

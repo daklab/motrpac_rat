@@ -112,7 +112,7 @@ class PartialVAE(nn.Module):
         return [self.W[self.offsets[v]:self.offsets[v + 1], :len(getattr(self, f"cols{v}"))] for v in range(len(self.p))]
 
     # -------------------------------------------------------------- encoder
-    def _ppca_pool(self, Ycat, Mcat):
+    def _ppca_pool(self, Ycat, Mcat, rho=None):
         """PPCA-inspired missingness-aware aggregation: posterior mean of a local latent state per block,
         h_nb = P_nb^-1 t_nb, P_nb = lambda I + sum_{observed i in views of b} rho_i b_i b_i^T, t_nb = sum rho_i b_i y_i.
         ppca_iters=None: exact solve; k >= 0: k steps of diagonally preconditioned conjugate gradient (matrix-free),
@@ -123,7 +123,8 @@ class PartialVAE(nn.Module):
         b = self.ppca_b(self.emb)  # (P, d)
         d = b.shape[1]
         lam = self.ppca_lambda
-        rho = torch.exp(-self.log_psi.detach())  # feature precisions from the decoder noise model
+        if rho is None:
+            rho = torch.exp(-self.log_psi.detach())  # feature precisions from the decoder noise model
         w = Mcat * rho[None, :]
         ck = torch.utils.checkpoint.checkpoint
         nblk = len(self.block_names)
@@ -177,14 +178,16 @@ class PartialVAE(nn.Module):
         G, d = b.shape
         return self.frame_gamma * ((b.T @ b / G - torch.eye(d, device=b.device) / d) ** 2).sum()
 
-    def encode(self, Ycat, Mcat, X):
+    def encode(self, Ycat, Mcat, X, rho=None, prior=None):
+        """q(f | y_obs) = N(mean, diag exp(logv)). rho: feature precisions for PPCA pooling (default: own decoder);
+        prior: prior mean of f (default X B^T), used for blocks with no observed view."""
         N, P = Ycat.shape
         V = len(self.p)
         cnt = torch.zeros(N, V, device=Ycat.device).index_add_(1, self.view_of, Mcat)
         vobs = (cnt > 0).float()
         nb = torch.einsum("bv,nv->nb", self.memb, vobs)
         if self.pool == "ppca":
-            cb = self._ppca_pool(Ycat, Mcat)
+            cb = self._ppca_pool(Ycat, Mcat, rho)
         else:
             s = torch.cat([Ycat[:, :, None], self.emb[None].expand(N, -1, -1)], -1)
             hs = self.h(s) * Mcat[:, :, None]  # (N, P, H)
@@ -207,7 +210,7 @@ class PartialVAE(nn.Module):
         mean = out[:, self.blk_k, self.pos_k]
         logv = out[:, self.blk_k, self.kmax + self.pos_k].clamp(-10, 5)
         # posterior = prior when no view of the block is observed
-        prior = X @ self.B.T
+        prior = X @ self.B.T if prior is None else prior
         blk_obs = (nb[:, self.blk_k] > 0).float()
         mean = blk_obs * mean + (1 - blk_obs) * prior
         logv = blk_obs * logv

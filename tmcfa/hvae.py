@@ -40,7 +40,7 @@ def _pca_init(Y, M, q):
 class HierarchicalTMCFA(nn.Module):
     def __init__(self, data, q, k_shared=10, k_ome=5, k_tissue=5, k_view=3, decoder="linear", dec_hidden=64,
                  tied=True, b_prior=1.0, w_prior=1.0, psi_floor=0.1, psi_prior=(5.0, 2.5), d_floor=1e-3, lam_init=0.1,
-                 d_fixed=None, d_prior=None):
+                 d_fixed=None, d_prior=None, encoder="exact", enc_kw=None):
         super().__init__()
         self.bs = bs = BlockStructure(data.ome, data.tissue, k_shared, k_ome, k_tissue, k_view)
         self.p, self.q = list(data.p), list(q)
@@ -51,6 +51,15 @@ class HierarchicalTMCFA(nn.Module):
         # D_v: learned (default), fixed at d_fixed (forces embedding variance through the factors), or learned with
         # an inverse-gamma(a, b) prior d_prior that shrinks the view-private residual
         self.d_fixed, self.d_prior = d_fixed, d_prior
+        # q(f): exact Gaussian given the view messages (default), or amortized by the partial-VAE PPCA encoder
+        # (q(u_v | f, y_v) stays exact in both cases)
+        self.encoder = encoder
+        if encoder == "ppca":
+            from .pvae import PartialVAE
+            self.enc = PartialVAE(data, k_shared, k_ome, k_tissue, k_view, pool="ppca", ard=False, **(enc_kw or {}))
+            for name in ("W", "mu", "B"):  # decoder / prior parameters of the partial VAE are not used
+                delattr(self.enc, name)
+            self.offsets = np.cumsum([0] + list(data.p))
         self.W = nn.ParameterList([nn.Parameter(_pca_init(data.Y[v], data.M[v], q[v]).float()) for v in range(V)])
         if not tied:
             self.R = nn.ParameterList([nn.Parameter(w.detach().clone()) for w in self.W])
@@ -111,10 +120,10 @@ class HierarchicalTMCFA(nn.Module):
             Dinv[v, :self.q[v]] = 1.0 / self.dvar(v)
         return Lp, Dinv
 
-    def posterior(self, Y, M, X):
-        """Exact Gaussian q(f) given recognition potentials (batched over views with padding)."""
-        bs = self.bs
-        N, K, V, qm = X.shape[0], bs.K, len(self.p), self.qm
+    def view_cache(self, Y, M, N):
+        """Per-view quantities: Cholesky of A_nv = P_nv + D_v^-1, A^-1 t, A^-1 D^-1, and the messages (J, h) on Lambda_v f."""
+        V, qm = len(self.p), self.qm
+        X = self.B
         pots = self.potentials(Y, M)
         P = torch.zeros(V, N, qm, qm, device=X.device, dtype=X.dtype)
         t = torch.zeros(V, N, qm, device=X.device, dtype=X.dtype)
@@ -129,6 +138,20 @@ class HierarchicalTMCFA(nn.Module):
         Ainv_D = torch.cholesky_solve(Dm.expand(-1, N, -1, -1), LA)
         J = Dm - Dinv[:, None, :, None] * Ainv_D  # zero on padded dims
         h = Dinv[:, None, :] * Ainv_t
+        return LA, Ainv_t, Ainv_D, Lp, J, h
+
+    def posterior(self, Y, M, X, Mu=None):
+        """q(f) and the per-view cache for q(u | f). Exact Gaussian q(f) (Lf = Cholesky of its precision), or, with
+        encoder='ppca', the amortized diagonal Gaussian (Lf = ('diag', log variances)). Mu: mask used for q(u | f, y)
+        (default M)."""
+        bs = self.bs
+        N, K = X.shape[0], bs.K
+        if self.encoder == "ppca":
+            LA, Ainv_t, Ainv_D, Lp, _, _ = self.view_cache(Y, M if Mu is None else Mu, N)
+            rho = torch.cat([1.0 / self.psi(v) for v in range(len(self.p))]).detach()
+            mf, logv = self.enc.encode(torch.cat(list(Y), 1), torch.cat(list(M), 1), X, rho=rho, prior=X @ self.B.T)
+            return mf, ("diag", logv), (LA, Ainv_t, Ainv_D, Lp)
+        LA, Ainv_t, Ainv_D, Lp, J, h = self.view_cache(Y, M, N)
         LJL = torch.einsum("vqk,vnqr,vrl->vnkl", Lp, J, Lp)  # (V, N, km, km)
         hL = torch.einsum("vnq,vqk->vnk", h, Lp)
         Prec = torch.zeros(N, K + 1, K + 1, device=X.device, dtype=X.dtype)
@@ -158,7 +181,10 @@ class HierarchicalTMCFA(nn.Module):
     def sample(self, mf, Lf, cache):
         """Reparameterized f ~ q(f), u ~ q(u | f) (u returned padded, (V, N, qm))."""
         eps = torch.randn_like(mf)
-        f = mf + torch.linalg.solve_triangular(Lf.transpose(1, 2), eps[..., None], upper=True)[..., 0]
+        if isinstance(Lf, tuple):
+            f = mf + torch.exp(0.5 * Lf[1]) * eps
+        else:
+            f = mf + torch.linalg.solve_triangular(Lf.transpose(1, 2), eps[..., None], upper=True)[..., 0]
         u, Lf_ = self._u_given_f(f, cache)
         return f, u, Lf_
 
@@ -174,10 +200,11 @@ class HierarchicalTMCFA(nn.Module):
         return out
 
     # ------------------------------------------------------------------ objective
-    def elbo(self, Y, M, X, Min=None):
-        """Negative ELBO (plus priors). Min: encoder-input mask (defaults to M), for input dropout."""
+    def elbo(self, Y, M, X, Min=None, Mu=None):
+        """Negative ELBO (plus priors). Min: encoder-input mask (defaults to M), for input dropout; Mu: mask for
+        q(u | f, y) with the amortized encoder (defaults to Min)."""
         Min = M if Min is None else Min
-        mf, Lf, cache = self.posterior(Y, Min, X)
+        mf, Lf, cache = self.posterior(Y, Min, X, Mu)
         f, us, Lf_ = self.sample(mf, Lf, cache)
         yh = self.decode(us)
         N = X.shape[0]
@@ -197,7 +224,10 @@ class HierarchicalTMCFA(nn.Module):
         prior_mean = X @ self.B.T
         K = f.shape[1]
         lpf = -0.5 * ((f - prior_mean) ** 2).sum() - 0.5 * N * K * math.log(2 * math.pi)
-        ent = ent + (-torch.log(torch.diagonal(Lf, dim1=1, dim2=2)).sum() + 0.5 * N * K * (1 + math.log(2 * math.pi)))
+        if isinstance(Lf, tuple):
+            ent = ent + 0.5 * Lf[1].sum() + 0.5 * N * K * (1 + math.log(2 * math.pi))
+        else:
+            ent = ent + (-torch.log(torch.diagonal(Lf, dim1=1, dim2=2)).sum() + 0.5 * N * K * (1 + math.log(2 * math.pi)))
         kl_like = -(lpu + lpf + ent)
         reg = 0.5 * self.b_prior * (self.B[:, 1:] ** 2).sum()
         for v in range(len(self.p)):
@@ -224,8 +254,10 @@ class HierarchicalTMCFA(nn.Module):
         self.alpha.copy_(((num + 2 * a0) / (den + 2 * b0)).clamp(max=1e6))
 
 
-def fit_hvae(data, q, n_steps=3000, lr=5e-3, view_drop=0.0, device="cuda", seed=0, ard_every=50, ard_start=0, ard=True,
-             verbose=False, callback=None, **kw):
+def fit_hvae(data, q, n_steps=3000, lr=5e-3, view_drop=0.0, elem_drop=0.0, u_mask="input", device="cuda", seed=0,
+             ard_every=50, ard_start=0, ard=True, verbose=False, callback=None, **kw):
+    """u_mask='input': q(u | f, y) uses the dropout-masked data (a dropped view is reconstructed from f only);
+    'full': it uses all observed data of the view (dropout only affects the amortized q(f))."""
     torch.manual_seed(seed)
     d = data.to(device)
     model = HierarchicalTMCFA(d, q, **kw).to(device)
@@ -234,10 +266,10 @@ def fit_hvae(data, q, n_steps=3000, lr=5e-3, view_drop=0.0, device="cuda", seed=
     hist = []
     for step in range(n_steps):
         Min = d.M
-        if view_drop > 0:
+        if view_drop > 0 or elem_drop > 0:
             keep = (torch.rand(d.N, d.V, device=device) > view_drop).float()
-            Min = [m * keep[:, v:v + 1] for v, m in enumerate(d.M)]
-        loss, rec, kl = model.elbo(d.Y, d.M, d.X, Min)
+            Min = [m * keep[:, v:v + 1] * (torch.rand_like(m) > elem_drop).float() for v, m in enumerate(d.M)]
+        loss, rec, kl = model.elbo(d.Y, d.M, d.X, Min, Mu=d.M if u_mask == "full" else None)
         opt.zero_grad()
         loss.backward()
         opt.step()

@@ -60,6 +60,40 @@ class HierarchicalTMCFA(nn.Module):
             for name in ("W", "mu", "B"):  # decoder / prior parameters of the partial VAE are not used
                 delattr(self.enc, name)
             self.offsets = np.cumsum([0] + list(data.p))
+        if encoder == "hier":
+            # hierarchical amortized encoder: exact per-view messages on Lambda_v f, combined within each block into a
+            # block-diagonal Gaussian; a shared network per block type adds a residual to its mean and log variance
+            ekw = dict(hidden=64, block_emb=8, **(enc_kw or {}))
+            names = [b[0] for b in bs.blocks]
+            memb = torch.zeros(len(bs.blocks), V)
+            for v in range(V):
+                for b in bs.view_blocks[v]:
+                    memb[names.index(b[0]), v] = 1
+            self.register_buffer("memb", memb)
+            blk_k = torch.zeros(bs.K, dtype=torch.long)
+            pos_k = torch.zeros(bs.K, dtype=torch.long)
+            bd = torch.zeros(bs.K, bs.K)
+            for i, b in enumerate(bs.blocks):
+                blk_k[b[2]:b[2] + b[3]] = i
+                pos_k[b[2]:b[2] + b[3]] = torch.arange(b[3])
+                bd[b[2]:b[2] + b[3], b[2]:b[2] + b[3]] = 1
+            self.register_buffer("blk_k", blk_k)
+            self.register_buffer("pos_k", pos_k)
+            self.register_buffer("bdmask", bd)
+            self.kmax = max(b[3] for b in bs.blocks)
+            self.block_type = [b[1] for b in bs.blocks]
+            for t in "SOTV":
+                self.register_buffer(f"type_idx_{t}", torch.tensor([i for i, bt in enumerate(self.block_type) if bt == t],
+                                                                   dtype=torch.long))
+            self.block_emb = nn.Parameter(0.1 * torch.randn(len(bs.blocks), ekw["block_emb"]))
+            nin = 3 * self.kmax + 1 + d + ekw["block_emb"]
+            heads = {}
+            for t in "SOTV":
+                last = nn.Linear(ekw["hidden"], 2 * self.kmax)
+                nn.init.zeros_(last.weight)
+                nn.init.zeros_(last.bias)
+                heads[t] = nn.Sequential(nn.Linear(nin, ekw["hidden"]), nn.ReLU(), last)
+            self.enc_heads = nn.ModuleDict(heads)
         self.W = nn.ParameterList([nn.Parameter(_pca_init(data.Y[v], data.M[v], q[v]).float()) for v in range(V)])
         if not tied:
             self.R = nn.ParameterList([nn.Parameter(w.detach().clone()) for w in self.W])
@@ -152,6 +186,46 @@ class HierarchicalTMCFA(nn.Module):
             mf, logv = self.enc.encode(torch.cat(list(Y), 1), torch.cat(list(M), 1), X, rho=rho, prior=X @ self.B.T)
             return mf, ("diag", logv), (LA, Ainv_t, Ainv_D, Lp)
         LA, Ainv_t, Ainv_D, Lp, J, h = self.view_cache(Y, M, N)
+        Prec, hvec = self._f_natural(J, h, Lp, X)
+        if self.encoder == "hier":
+            cache = (LA, Ainv_t, Ainv_D, Lp) if Mu is None else self.view_cache(Y, Mu, N)[:4]
+            mf, logv = self._hier_encode(Prec, hvec, M, X)
+            return mf, ("diag", logv), cache
+        Lf = torch.linalg.cholesky(Prec)
+        mf = torch.cholesky_solve(hvec[..., None], Lf)[..., 0]
+        return mf, Lf, (LA, Ainv_t, Ainv_D, Lp)
+
+    def _hier_encode(self, Prec, hvec, M, X):
+        """Block-diagonal Gaussian from the view messages, plus a learned residual (zero at initialization)."""
+        N, K = hvec.shape
+        Lbd = torch.linalg.cholesky(Prec * self.bdmask)
+        mean0 = torch.cholesky_solve(hvec[..., None], Lbd)[..., 0]
+        eye = torch.eye(K, device=X.device, dtype=X.dtype).expand(N, -1, -1)
+        logv0 = torch.log(torch.diagonal(torch.cholesky_solve(eye, Lbd), dim1=1, dim2=2))
+        prior = X @ self.B.T
+        nblk = self.memb.shape[0]
+
+        def to_blocks(z):  # (N, K) -> (N, nblk, kmax), zero padded
+            out = torch.zeros(N, nblk, self.kmax, device=z.device, dtype=z.dtype)
+            out[:, self.blk_k, self.pos_k] = z
+            return out
+
+        vobs = torch.stack([(m.sum(1) > 0).float() for m in M], 1)  # (N, V)
+        nb = torch.einsum("bv,nv->nb", self.memb, vobs)
+        inp = torch.cat([to_blocks(mean0), to_blocks(logv0), to_blocks(prior), torch.log1p(nb)[..., None],
+                         X[:, None, :].expand(-1, nblk, -1), self.block_emb[None].expand(N, -1, -1)], -1)
+        out = torch.zeros(N, nblk, 2 * self.kmax, device=X.device, dtype=X.dtype)
+        for t in "SOTV":
+            idx = getattr(self, f"type_idx_{t}")
+            if len(idx):
+                out = out.index_copy(1, idx, self.enc_heads[t](inp[:, idx]))
+        dm = out[:, self.blk_k, self.pos_k]
+        dl = out[:, self.blk_k, self.kmax + self.pos_k]
+        return mean0 + dm, (logv0 + dl).clamp(-12, 5)
+
+    def _f_natural(self, J, h, Lp, X):
+        """Precision (N, K, K) and natural parameter (N, K) of the exact q(f) from the view messages."""
+        N, K = X.shape[0], self.bs.K
         LJL = torch.einsum("vqk,vnqr,vrl->vnkl", Lp, J, Lp)  # (V, N, km, km)
         hL = torch.einsum("vnq,vqk->vnk", h, Lp)
         Prec = torch.zeros(N, K + 1, K + 1, device=X.device, dtype=X.dtype)
@@ -162,9 +236,7 @@ class HierarchicalTMCFA(nn.Module):
         hv = torch.zeros(N, K + 1, device=X.device, dtype=X.dtype).index_add_(1, self.colpad.reshape(-1), hL.permute(1, 0, 2).reshape(N, -1))
         Prec = Prec[:, :K, :K] + torch.eye(K, device=X.device, dtype=X.dtype)
         hvec = X @ self.B.T + hv[:, :K]
-        Lf = torch.linalg.cholesky(Prec)
-        mf = torch.cholesky_solve(hvec[..., None], Lf)[..., 0]
-        return mf, Lf, (LA, Ainv_t, Ainv_D, Lp)
+        return Prec, hvec
 
     def _u_given_f(self, f, cache, noise=True):
         LA, Ainv_t, Ainv_D, Lp = cache

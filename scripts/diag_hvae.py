@@ -32,6 +32,9 @@ VARIANTS = {
     "amort": dict(encoder="ppca", view_drop=0.2, elem_drop=0.2),
     "amort_ufull": dict(encoder="ppca", view_drop=0.2, elem_drop=0.2, u_mask="full"),
     "amort_nodrop": dict(encoder="ppca"),
+    "hier": dict(encoder="hier", view_drop=0.2, elem_drop=0.2),
+    "hier_ufull": dict(encoder="hier", view_drop=0.2, elem_drop=0.2, u_mask="full"),
+    "hier_nodrop": dict(encoder="hier"),
     "pvae": dict(),  # partial VAE reference (view/element dropout 0.2)
     "pvae_nodrop": dict(view_drop=0.0, elem_drop=0.0),
     "dfix0.1": dict(d_fixed=0.1),

@@ -66,3 +66,4 @@ In-sample R^2 is 0.83 in every case. The learned D_v acts as unpenalized view-pr
 | hierarchical | none | - | 0.143 | 32 | 0.015 |
 | partial VAE (reference) | 0.2/0.2 | - | 0.155 | - | - |
 - Amortized/approximate q(f) closes the gap: ARD keeps 6-32 factors instead of 109 (exact). Reconstructing dropped views' embeddings from f alone (u mask = input) breaks every variant. Dropout adds little once q(f) is amortized.
+- Block-diagonal q(f) without the residual network (mean-field across blocks, exact view messages): 0.138, 29 active factors. Nearly all of the gain over the exact posterior (0.033) comes from dropping cross-block couplings in q(f), not from the learned network (+0.005). Interpretation: the factorized posterior's over-pruning (MacKay 2001; Turner & Sahani 2011) acts as a regularizer that favours few factors, which transfer better to held-out views with N=71.

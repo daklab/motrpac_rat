@@ -31,7 +31,47 @@ As a convex counterpart we model the data as a sum of four $N \times P$ componen
 where $Y^v$ is the $N \times p_v$ data matrix of view $v$, $M^v$ its observation mask, $Z^{\tau,v}$ the columns of $Z^\tau$ for view $v$, $g$ runs over the shared group (all columns), the ome groups, tissue groups and single views, $\mathcal{C}_g$ are the columns of group $g$ and $\tau(g)$ its block type. The penalty $\lambda_g = c(\sqrt{N_g} + \sqrt{|\mathcal{C}_g|})$, with $N_g$ the number of animals observed in the group, scales with the expected spectral norm of a noise matrix of the same size, leaving one tuning parameter $c$ chosen on a validation split ($c=0.1$). We solve the problem with FISTA\cite{beck2009fista} and adaptive restart; the proximal step is singular value thresholding of each group\cite{mazumder2010softimpute,candes2009exact}. Covariate effects are obtained by regressing the fitted low-rank signal on $\chi_n$.
 
 \subsection{Tensor partial VAE}
-The partial VAE\cite{ma2019eddi} encodes an arbitrary subset of observed features with a permutation-invariant point-set network\cite{qi1996pointnet}. Each observed element (feature $i$ of view $v$) is represented as $s_i = [y_{ni}, e_i]$ with a learned embedding $e_i \in \R^{16}$, mapped by a shared two-layer network $h$ to $\R^{64}$ and averaged within each view. For the tensor structure, view summaries are averaged over the observed views that share each latent block (all views for the shared block, views of ome $m$ for $x^m$, views of tissue $t$ for $x^t$, view $v$ for $x^v$), concatenated with the log number of contributing views, $\chi_n$ and a learned block embedding, and mapped by block-type-specific networks to the mean and variance of a Gaussian $q(f_b \mid y_n)$. When no view of a block is observed, $q$ equals the prior. The decoder is the linear model of Equation~\eqref{eq:tmcfa} with the same prior and block-pooled ARD on decoder columns, so the partial VAE differs from tMCFA only in using amortized variational inference\cite{kingma2014vae}. Training maximizes the ELBO with Adam (3000--4000 full-batch steps, cosine learning-rate decay) while randomly dropping 20\% of views and 20\% of elements from the encoder input, as in the original partial VAE.
+The partial VAE\cite{ma2019eddi} amortizes inference over arbitrary subsets of observed features with a permutation-invariant set encoder\cite{qi1996pointnet}. We adapt its encoder to the block structure of tMCFA and keep the tMCFA prior and (by default) its linear decoder, so that the two models differ only in how the posterior over $f_n$ is approximated.
+
+\paragraph{Element encoding.} Let $\mathcal{O}_{nv}$ be the set of observed features of animal $n$ in view $v$, and $\mathcal{V}_{nb}$ the set of views of animal $n$ with at least one observed feature that load on latent block $b$ (all observed views for the shared block, the observed views of ome $m$ for $x^m$, of tissue $t$ for $x^t$, and $\{v\}$ for $x^v$). Each feature $i$ of view $v$ has a learned embedding $e_{vi} \in \R^{d_e}$ ($d_e = 16$). An observed element is represented as $s_{nvi} = [y_{nvi}, e_{vi}] \in \R^{d_e+1}$ and mapped by a shared two-layer ReLU network $h: \R^{d_e+1} \to \R^{H}$ ($H=64$).
+
+\paragraph{Pooling by averaging.} The view summary and the block summary are
+\begin{equation}
+c_{nv} = \frac{1}{|\mathcal{O}_{nv}|} \sum_{i \in \mathcal{O}_{nv}} h(s_{nvi}) \in \R^{H}, \qquad
+c_{nb} = \frac{1}{|\mathcal{V}_{nb}|} \sum_{v \in \mathcal{V}_{nb}} c_{nv} \in \R^{H}.
+\end{equation}
+
+\paragraph{Pooling by attention.} In the attention variant both averages are replaced by multi-head attention with $J=4$ heads of dimension $d_k = H/J$. Within a view, head $j$ weights elements by a learned score $w_j^\top h(s_{nvi})$, normalized over observed elements,
+\begin{equation}
+a^{(j)}_{nvi} = \frac{\exp(w_j^\top h(s_{nvi}))}{\sum_{i' \in \mathcal{O}_{nv}} \exp(w_j^\top h(s_{nvi'}))}, \qquad
+c_{nv} = \big\Vert_{j=1}^{J} \sum_{i \in \mathcal{O}_{nv}} a^{(j)}_{nvi}\, U_j h(s_{nvi}),
+\end{equation}
+where $U_j \in \R^{d_k \times H}$ and $\Vert$ denotes concatenation. Across views, the block embedding $u_b \in \R^{d_u}$ ($d_u = 8$) acts as the query, so that each block learns which views to rely on,
+\begin{equation}
+\beta^{(j)}_{nbv} = \frac{\exp\big((Q_j u_b)^\top K_j c_{nv} / \sqrt{d_k}\big)}{\sum_{v' \in \mathcal{V}_{nb}} \exp\big((Q_j u_b)^\top K_j c_{nv'} / \sqrt{d_k}\big)}, \qquad
+c_{nb} = \big\Vert_{j=1}^{J} \sum_{v \in \mathcal{V}_{nb}} \beta^{(j)}_{nbv}\, R_j c_{nv},
+\end{equation}
+with $Q_j \in \R^{d_k \times d_u}$ and $K_j, R_j \in \R^{d_k \times H}$.
+
+\paragraph{Variational posterior.} For each block $b$ of type $\tau(b) \in \{S, O, T, V\}$, a type-specific two-layer network $g_{\tau(b)}$ outputs the parameters of a diagonal Gaussian,
+\begin{equation}
+[\mu_{nb}, \log \sigma^2_{nb}] = g_{\tau(b)}\big([c_{nb}, \log(1 + |\mathcal{V}_{nb}|), \chi_n, u_b]\big), \qquad q(f_{nb} \mid y_n) = \mathcal{N}(\mu_{nb}, \mathrm{diag}(\sigma^2_{nb})),
+\end{equation}
+where $f_{nb} \in \R^{k_b}$ are the factors of block $b$. If $\mathcal{V}_{nb} = \emptyset$, $q(f_{nb})$ is set to the prior $\mathcal{N}((B\chi_n)_b, I)$.
+
+\paragraph{Decoder.} The linear decoder is that of tMCFA, $\hat{y}^v(f_n) = \mu^v + \Lambda^v f_n^{(v)}$, where $f_n^{(v)} \in \R^{K_v}$ are the factors of view $v$. The nonlinear decoder adds a per-view residual network,
+\begin{equation}
+\hat{y}^v(f_n) = \mu^v + \Lambda^v f_n^{(v)} + \phi_v\big(f_n^{(v)}\big), \qquad \phi_v(f) = A^v_2 \tanh(A^v_1 f + a^v_1) + a^v_2,
+\end{equation}
+with $A^v_1 \in \R^{64 \times K_v}$ and $A^v_2 \in \R^{p_v \times 64}$, so that the linear part remains interpretable and the residual captures interactions and saturation.
+
+\paragraph{Objective.} The model is trained by maximizing
+\begin{equation}
+\mathcal{L} = \sum_{n} \Big( \mathbb{E}_{q(f_n \mid \tilde{y}_n)} \Big[ \sum_{v} \sum_{i \in \mathcal{O}_{nv}} \log \mathcal{N}\big(y_{nvi}; \hat{y}^v_i(f_n), \psi^v_i\big) \Big] - \mathrm{KL}\big(q(f_n \mid \tilde{y}_n) \,\Vert\, \mathcal{N}(B\chi_n, I)\big) \Big) - \frac12 \sum_{v,k} \alpha_k \|\lambda^v_{:k}\|^2,
+\end{equation}
+where $\tilde{y}_n$ is the encoder input after randomly removing each observed view with probability 0.2 and each remaining element with probability 0.2 (the likelihood is evaluated on all observed elements), $\psi^v_i$ are learned noise variances, the KL term is available in closed form, and $\alpha_k$ are block-pooled ARD precisions updated in closed form every 50 steps as in tMCFA. Expectations use one reparameterized sample\cite{kingma2014vae}. We use Adam (learning rate $5 \times 10^{-3}$, cosine decay, 3000--4000 full-batch steps).
+
+\paragraph{Training effects.} For a linear decoder, effects are $\Lambda^v B_{(v)} C$ as in tMCFA. For the nonlinear decoder we decode the prior mean of each sex $s$ and group $g$, $\Delta^v_{s,g} = \hat{y}^v(B\chi_{s,g}) - \hat{y}^v(B\chi_{s,\text{control}})$, which reduces to the linear expression when $\phi_v = 0$.
 
 \subsection{Simulations}
 We simulated from Equation~\eqref{eq:tmcfa} using the 75 MoTrPAC views, their animal-level observation patterns, and the real design matrix, with $p_v=150$ features per view, true dimensions $k_S=3$, $k_O=k_T=k_V=2$, loading standard deviation 0.5, $B$ entries $\mathcal{N}(0,1)$, a 30\% chance that a view does not load on a given shared, ome or tissue factor, and feature-specific noise standard deviation $\sigma \cdot U(0.5, 1.5)$ with $\sigma \in \{0.5, 1, 2\}$. A misspecified setting ($\sigma=1$) passed half of the signal through $2\tanh(\cdot)$. Fifteen percent of observed (animal, view) pairs were held out. We report the relative squared error of each block's data-space contribution (invariant to rotations of the factors), the correlation between true and estimated sex-specific training effects $\Lambda^v B_{(v)} C$ (where $C$ maps coefficients to the 8 sex $\times$ duration contrasts), and the held-out R$^2$. Models were fit with over-specified dimensions ($k_S=6$, others 3). Baselines are flat MCFA (shared and view-private blocks only, $k_S=10$, $k_V=3$), per-view factor analysis with the same covariate prior ($k_V=6$) and per-feature least squares on the covariates.

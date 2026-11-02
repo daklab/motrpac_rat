@@ -22,7 +22,7 @@ from .blocks import BlockStructure
 
 class PartialVAE(nn.Module):
     def __init__(self, data, k_shared=10, k_ome=5, k_tissue=5, k_view=3, d_emb=16, hidden=64, block_emb=8,
-                 ard=True, decoder="linear", dec_hidden=64):
+                 ard=True, decoder="linear", dec_hidden=64, pool="mean", n_heads=4):
         super().__init__()
         self.bs = bs = BlockStructure(data.ome, data.tissue, k_shared, k_ome, k_tissue, k_view)
         self.p = data.p
@@ -30,6 +30,16 @@ class PartialVAE(nn.Module):
         self.register_buffer("view_of", torch.cat([torch.full((p,), v, dtype=torch.long) for v, p in enumerate(data.p)]))
         self.emb = nn.Parameter(0.1 * torch.randn(P, d_emb))
         self.h = nn.Sequential(nn.Linear(d_emb + 1, hidden), nn.ReLU(), nn.Linear(hidden, hidden), nn.ReLU())
+        self.pool = pool
+        if pool == "attention":
+            assert hidden % n_heads == 0
+            self.n_heads = n_heads
+            self.att_score = nn.Linear(hidden, n_heads)  # within-view: per-head scores (learned query)
+            self.att_value = nn.Linear(hidden, hidden)
+            dk = hidden // n_heads
+            self.blk_query = nn.Linear(block_emb, n_heads * dk)  # across views: block embedding as query
+            self.blk_key = nn.Linear(hidden, n_heads * dk)
+            self.blk_value = nn.Linear(hidden, hidden)
         # view -> block membership matrix (n_blocks x V)
         self.block_names = [b[0] for b in bs.blocks]
         memb = torch.zeros(len(bs.blocks), V)
@@ -91,13 +101,16 @@ class PartialVAE(nn.Module):
         hs = self.h(s) * Mcat[:, :, None]  # (N, P, H)
         V = len(self.p)
         H = hs.shape[-1]
-        sums = torch.zeros(N, V, H, device=Ycat.device).index_add_(1, self.view_of, hs)
         cnt = torch.zeros(N, V, device=Ycat.device).index_add_(1, self.view_of, Mcat)
-        cv = sums / cnt.clamp(min=1)[:, :, None]
         vobs = (cnt > 0).float()
-        cb = torch.einsum("bv,nvh->nbh", self.memb, cv)  # (N, nblocks, H)
         nb = torch.einsum("bv,nv->nb", self.memb, vobs)
-        cb = cb / nb.clamp(min=1)[:, :, None]
+        if self.pool == "attention":
+            cv, cb = self._attention_pool(hs, Mcat, vobs)
+        else:
+            sums = torch.zeros(N, V, H, device=Ycat.device).index_add_(1, self.view_of, hs)
+            cv = sums / cnt.clamp(min=1)[:, :, None]
+            cb = torch.einsum("bv,nvh->nbh", self.memb, cv)  # (N, nblocks, H)
+            cb = cb / nb.clamp(min=1)[:, :, None]
         nbs = torch.log1p(nb)[:, :, None]
         nblk = len(self.block_names)
         inp = torch.cat([cb, nbs, X[:, None, :].expand(-1, nblk, -1), self.block_emb[None].expand(N, -1, -1)], -1)
@@ -114,6 +127,31 @@ class PartialVAE(nn.Module):
         mean = blk_obs * mean + (1 - blk_obs) * prior
         logv = blk_obs * logv
         return mean, logv
+
+    def _attention_pool(self, hs, Mcat, vobs):
+        """Multi-head attention pooling: over observed elements within each view (learned per-head query),
+        then over observed views sharing each block (block embedding as query)."""
+        N, P, H = hs.shape
+        V, nh = len(self.p), self.n_heads
+        dk = H // nh
+        sc = self.att_score(hs).masked_fill(Mcat[:, :, None] == 0, -1e9)  # (N, P, nh)
+        idx = self.view_of[None, :, None].expand(N, P, nh)
+        mx = torch.full((N, V, nh), -1e9, device=hs.device).scatter_reduce(1, idx, sc, "amax", include_self=True)
+        e = torch.exp(sc - mx.gather(1, idx)) * Mcat[:, :, None]
+        den = torch.zeros(N, V, nh, device=hs.device).index_add_(1, self.view_of, e)
+        w = e / den.gather(1, idx).clamp(min=1e-12)  # (N, P, nh)
+        val = self.att_value(hs).view(N, P, nh, dk) * w[..., None]
+        cv = torch.zeros(N, V, nh, dk, device=hs.device).index_add_(1, self.view_of, val).view(N, V, H)
+        # across views within each block
+        q = self.blk_query(self.block_emb).view(-1, nh, dk)  # (nb, nh, dk)
+        k = self.blk_key(cv).view(N, V, nh, dk)
+        logits = torch.einsum("bhd,nvhd->nbvh", q, k) / math.sqrt(dk)
+        allowed = (self.memb[None, :, :] * vobs[:, None, :])[..., None] > 0  # (N, nb, V, 1)
+        logits = logits.masked_fill(~allowed, -1e9)
+        a = torch.softmax(logits, dim=2) * allowed
+        vv = self.blk_value(cv).view(N, V, nh, dk)
+        cb = torch.einsum("nbvh,nvhd->nbhd", a, vv).reshape(N, -1, H)
+        return cv, cb
 
     def decode_cat(self, f):
         y = self.mu + f @ (self.W * self.Wmask).T
@@ -215,6 +253,24 @@ class PVAEWrapper:
         if summed:
             return [sum(comps[t][v] for t in types) for v in range(len(self.model.p))]
         return comps
+
+    @torch.no_grad()
+    def group_effects(self, covariate_names):
+        """Sex-specific training effects (p_v x 8: female 1w..8w, male 1w..8w) computed by decoding the prior mean
+        B chi of each sex x group and differencing against sex-matched controls. Equals Lambda B C for a linear decoder."""
+        import pandas as pd
+        from .data import design_matrix
+        groups = ["control", "1w", "2w", "4w", "8w"]
+        rats = pd.DataFrame([(s, g) for s in ["female", "male"] for g in groups], columns=["sex", "group"])
+        Xd = design_matrix(rats, interaction="male:1w" in covariate_names)[covariate_names]
+        Xd = torch.tensor(Xd.values, dtype=torch.float32, device=self.device)
+        y = self.model.decode(Xd @ self.model.B.T)
+        out = []
+        for yv in y:
+            f = yv[1:5] - yv[0:1]
+            m = yv[6:10] - yv[5:6]
+            out.append(torch.cat([f, m], 0).T)
+        return out
 
     @torch.no_grad()
     def effects(self, coef_idx):

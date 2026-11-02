@@ -28,3 +28,12 @@
 - Guidance graph: gamma in {1,10,100} changes held-out R^2 by <0.003 (negligible).
 - Convex model: best c ~0.05-0.1 (held-out R^2 0.09).
 - Final tMCFA configuration: dims (10,5,5,5), block ARD, B ~ N(0,1), psi floor 0.1.
+
+## PPCA aggregation solvers at full scale (1.2M features, N=71)
+- Partial VAE previously OOM'd on the communality-selected data: dense masked P x K loadings, and PCG matvec padded views into size buckets (ATAC bucket 11 x 210k features, N x 11 x 4 x 210k intermediates per iteration kept for backward). Fixed with packed per-view loadings (P x max cols per view) and per-view, feature-chunked (64k), checkpointed loops for both forming P_nb and the PCG matvec.
+- fwd+bwd time / peak memory / rel. error vs exact:
+  - d=16: exact 0.27s 2.5GB; pcg0 0.08s (50%); pcg3 0.45s (24%); pcg10 1.11s (5%)
+  - d=32: exact 0.24s 3.3GB; pcg3 0.54s 2.7GB (14%)
+  - d=64: exact 0.64s 5.9GB; pcg3 0.81s 3.1GB (6%)
+- With N=71 the cost is forming P (N P d^2), not the Cholesky (N n_blocks d^3); a PCG iteration costs about as much as forming P. Exact is faster up to d=64; PCG only saves memory. Use the exact solve.
+- Comparison on processed_sel (seed 99, mean per-view held-out R^2): convex 0.128, tMCFA 0.087, hVAE-MLP 0.045, cov-only 0.005, hVAE linear -0.042.

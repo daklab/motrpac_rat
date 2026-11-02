@@ -147,7 +147,7 @@ def fig_partition():
     a = (ggplot(long, aes("Tissue", "frac", fill="Block")) + geom_col(width=0.8, color="white", size=0.15)
          + facet_grid("~Ome", scales="free_x", space="free_x")
          + scale_fill_manual(values=BLOCK_COLORS) + labs(x="", y="Fraction of variance")
-         + theme_pub() + theme(axis_text_x=element_text(angle=90, hjust=1, va="center", size=5.5),
+         + theme_pub() + theme(axis_text_x=element_text(rotation=90, ha="center", va="top", size=5.5),
                                strip_text=element_text(size=6.5), legend_position="top"))
     save(a, "fig4a_variance", 7.0, 2.7)
 
@@ -178,7 +178,7 @@ def fig_partition():
          + facet_grid("~Ome", scales="free_x", space="free_x")
          + scale_fill_manual(values=BLOCK_COLORS) + scale_y_continuous(limits=(0, 1.15), breaks=[0, .5, 1])
          + labs(x="", y="Fraction of training\neffect (sum of squares)") + theme_pub()
-         + theme(axis_text_x=element_text(angle=90, hjust=1, va="center", size=5.5), strip_text=element_text(size=6.5),
+         + theme(axis_text_x=element_text(rotation=90, ha="center", va="top", size=5.5), strip_text=element_text(size=6.5),
                  legend_position="top"))
     save(b, "fig4b_effect_partition", 7.0, 2.7)
     ep.to_csv(f"{R}/fit/effect_partition_with_p.tsv", sep="\t", index=False)
@@ -197,8 +197,8 @@ def fig_gsea():
         sub = hall[(hall["ome"] == ome) & (hall["ranking"] == "total")]
         if sub.empty:
             continue
-        keep = sub.groupby("term")["fdr"].min()
-        keep = keep[keep < 0.05].index
+        nsig = sub.groupby("term")["fdr"].apply(lambda x: (x < 0.05).sum())
+        keep = nsig[nsig >= (4 if ome == "TRNSCRPT" else 2)].index
         sub = sub[sub["term"].isin(keep)].copy()
         if sub.empty:
             continue
@@ -216,8 +216,8 @@ def fig_gsea():
     # shared vs tissue-specific components for RNA
     sub = hall[(hall["ome"] == "TRNSCRPT") & hall["ranking"].isin(["S", "T", "V"])].copy()
     if not sub.empty:
-        keep = sub.groupby("term")["fdr"].min()
-        keep = keep[keep < 0.01].index
+        nsig = sub.groupby("term")["fdr"].apply(lambda x: (x < 0.05).sum())
+        keep = nsig[nsig >= 10].index
         sub = sub[sub["term"].isin(keep)].copy()
         order = sub.groupby("term")["nes"].mean().sort_values().index
         sub["term"] = pd.Categorical(sub["term"], categories=order)
@@ -225,10 +225,10 @@ def fig_gsea():
         sub["Component"] = pd.Categorical(sub["ranking"].map(BLOCK_NAMES), categories=["Shared", "Tissue", "View"])
         sub["star"] = np.where(sub["fdr"] < 0.05, "•", "")
         p = (ggplot(sub, aes("Tissue", "term", fill="nes")) + geom_tile(color="white", size=0.3)
-             + geom_text(aes(label="star"), size=5) + facet_wrap("~Component", nrow=1)
+             + geom_text(aes(label="star"), size=5) + facet_grid("~Component", scales="free_x", space="free_x")
              + scale_fill_gradient2(low=DIVERGING[0], mid=DIVERGING[1], high=DIVERGING[2], midpoint=0, name="NES")
              + labs(x="", y="") + theme_pub()
-             + theme(axis_text_x=element_text(angle=90, hjust=1, va="center", size=5), axis_text_y=element_text(size=6),
+             + theme(axis_text_x=element_text(rotation=90, ha="center", va="top", size=6), axis_text_y=element_text(size=6),
                      panel_grid_major_y=element_blank(), axis_line=element_blank(), axis_ticks=element_blank()))
         save(p, "fig6_gsea_components", 7.0, max(2.5, 0.12 * len(order) + 1.2))
 

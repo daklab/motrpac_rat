@@ -22,11 +22,15 @@ from .blocks import BlockStructure
 class TMCFA:
     def __init__(self, k_shared=10, k_ome=5, k_tissue=5, k_view=3, ard="block", ard_var=False, a0=1e-3, b0=1e-3, alpha_max=1e8,
                  psi_floor=0.1, psi_prior=(5.0, 2.5), b_ridge=1.0, graph=None, gamma=0.0,
-                 learn_scale=False, device="cuda", dtype=torch.float64, seed=0):
+                 learn_scale=False, device="cuda", dtype=torch.float64, seed=0, estep="exact"):
         self.k = dict(k_shared=k_shared, k_ome=k_ome, k_tissue=k_tissue, k_view=k_view)
         self.ard, self.a0, self.b0, self.ard_var, self.alpha_max = ard, a0, b0, ard_var, alpha_max
         self.psi_floor, self.psi_prior, self.b_ridge = psi_floor, psi_prior, b_ridge
         self.graph, self.gamma = graph, gamma
+        # E-step: 'exact' Gaussian posterior; 'mf' block mean-field VB (q(f) = prod_b q(f_b); means equal the exact
+        # posterior means at the fixed point, covariance blockdiag(P_bb^-1)); 'bd' decoupled blocks (mean and covariance
+        # from the block-diagonal part of the precision, ignoring cross-block couplings)
+        self.estep = estep
         self.learn_scale = learn_scale
         self.device, self.dtype, self.seed = device, dtype, seed
         self.history = []
@@ -102,8 +106,16 @@ class TMCFA:
                 quad += (r * rd).sum(1)
                 logdet_psi += (data.M[v] * torch.log(2 * math.pi * self.psi[v])).sum(1)
         Lc = torch.linalg.cholesky(P)
-        mean = torch.cholesky_solve(h[:, :, None], Lc)[:, :, 0]
-        cov = torch.cholesky_inverse(Lc)
+        if self.estep == "exact":
+            mean = torch.cholesky_solve(h[:, :, None], Lc)[:, :, 0]
+            cov = torch.cholesky_inverse(Lc)
+        else:
+            bd = torch.zeros(K, K, device=self.device, dtype=self.dtype)
+            for b in bs.blocks:
+                bd[b[2]:b[2] + b[3], b[2]:b[2] + b[3]] = 1
+            Lb = torch.linalg.cholesky(P * bd)
+            cov = torch.cholesky_inverse(Lb)
+            mean = torch.cholesky_solve(h[:, :, None], Lc if self.estep == "mf" else Lb)[:, :, 0]
         if not return_ll:
             return mean, cov
         logdetP = 2 * torch.log(torch.diagonal(Lc, dim1=1, dim2=2)).sum(1)

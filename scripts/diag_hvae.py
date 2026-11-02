@@ -36,8 +36,12 @@ VARIANTS = {
     "hier_ufull": dict(encoder="hier", view_drop=0.2, elem_drop=0.2, u_mask="full"),
     "hier_nodrop": dict(encoder="hier"),
     "bd_nodrop": dict(encoder="hier", enc_kw=dict(residual=False)),
+    "mf_nodrop": dict(encoder="hier", enc_kw=dict(residual=False, mf=True)),
     "pvae": dict(),  # partial VAE reference (view/element dropout 0.2)
     "pvae_nodrop": dict(view_drop=0.0, elem_drop=0.0),
+    "tmcfa": dict(),
+    "tmcfa_mf": dict(estep="mf"),
+    "tmcfa_bd": dict(estep="bd"),
     "dfix0.1": dict(d_fixed=0.1),
     "dfix0.01": dict(d_fixed=0.01),
     "dprior": dict(d_prior=(2.0, 0.05)),
@@ -66,7 +70,10 @@ for name in args.variants.split(","):
     kw = dict(VARIANTS[name])
     print(name, kw, flush=True)
     t0 = time.time()
-    if name.startswith("pvae"):
+    if name.startswith("tmcfa"):
+        from tmcfa.model_em import TMCFA
+        w = TMCFA(10, 5, 5, 5, estep=kw.get("estep", "exact")).fit(dtr)
+    elif name.startswith("pvae"):
         w = fit_pvae(dtr, n_steps=args.steps, k_shared=10, k_ome=5, k_tissue=5, k_view=5, pool="ppca", **kw)
     else:
         w = fit_hvae(dtr, q, n_steps=args.steps, k_shared=10, k_ome=5, k_tissue=5, callback=cb,
@@ -74,7 +81,7 @@ for name in args.variants.split(","):
     pred = w.predict(dtr)
     pv = heldout_r2(pred, d.Y, tr, te, per_view=True)
     ins = heldout_r2(pred, d.Y, tr, tr, per_view=True)
-    fm, fmed, act = summary(w.model) if not name.startswith("pvae") else (np.nan, np.nan, -1)
+    fm, fmed, act = summary(w.model) if name.startswith(("base", "hier", "bd", "mf", "amort", "vdrop", "dfix", "dprior", "noard", "ard", "lam")) else (np.nan, np.nan, -1)
     po = {o: round(float(np.nanmean([x for x, oo in zip(pv, d.ome) if oo == o])), 3) for o in sorted(set(d.ome))}
     print(f"{name}: heldout mean_view {np.nanmean(pv):.3f} median {np.nanmedian(pv):.3f} in-sample {np.nanmean(ins):.3f} "
           f"frac {fm:.3f} active {act} time {time.time()-t0:.0f} {po}", flush=True)

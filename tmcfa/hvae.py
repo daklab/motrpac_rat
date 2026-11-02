@@ -203,7 +203,9 @@ class HierarchicalTMCFA(nn.Module):
         mean0 = torch.cholesky_solve(hvec[..., None], Lbd)[..., 0]
         eye = torch.eye(K, device=X.device, dtype=X.dtype).expand(N, -1, -1)
         logv0 = torch.log(torch.diagonal(torch.cholesky_solve(eye, Lbd), dim1=1, dim2=2))
-        if not residual:  # block-diagonal (mean-field across blocks, diagonal within) Gaussian only
+        if (self.enc_kw or {}).get("mf", False):  # mean-field: exact means, block-diagonal variances
+            mean0 = torch.cholesky_solve(hvec[..., None], torch.linalg.cholesky(Prec))[..., 0]
+        if not residual:  # decoupled block-diagonal Gaussian (diagonal variances) only
             return mean0, logv0
         prior = X @ self.B.T
         nblk = self.memb.shape[0]

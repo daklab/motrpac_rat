@@ -37,3 +37,4 @@
   - d=64: exact 0.64s 5.9GB; pcg3 0.81s 3.1GB (6%)
 - With N=71 the cost is forming P (N P d^2), not the Cholesky (N n_blocks d^3); a PCG iteration costs about as much as forming P. Exact is faster up to d=64; PCG only saves memory. Use the exact solve.
 - Comparison on processed_sel (seed 99, mean per-view held-out R^2): convex 0.128, tMCFA 0.087, hVAE-MLP 0.045, cov-only 0.005, hVAE linear -0.042.
+- PPCA partial VAE (exact solve, linear decoder): mean per-view 0.164 (best; TRNSCRPT 0.157, IMMUNO 0.111), pooled 0.016 (ATAC -0.02). With MLP decoder: -0.531 (overfits, as with mean/attention pooling on the 2000-feature data).

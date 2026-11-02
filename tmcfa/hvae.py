@@ -39,7 +39,8 @@ def _pca_init(Y, M, q):
 
 class HierarchicalTMCFA(nn.Module):
     def __init__(self, data, q, k_shared=10, k_ome=5, k_tissue=5, k_view=3, decoder="linear", dec_hidden=64,
-                 tied=True, b_prior=1.0, w_prior=1.0, psi_floor=0.1, psi_prior=(5.0, 2.5), d_floor=1e-3):
+                 tied=True, b_prior=1.0, w_prior=1.0, psi_floor=0.1, psi_prior=(5.0, 2.5), d_floor=1e-3, lam_init=0.1,
+                 d_fixed=None, d_prior=None):
         super().__init__()
         self.bs = bs = BlockStructure(data.ome, data.tissue, k_shared, k_ome, k_tissue, k_view)
         self.p, self.q = list(data.p), list(q)
@@ -47,12 +48,15 @@ class HierarchicalTMCFA(nn.Module):
         self.decoder_type, self.tied = decoder, tied
         self.b_prior, self.w_prior = b_prior, w_prior
         self.psi_floor, self.psi_prior, self.d_floor = psi_floor, psi_prior, d_floor
+        # D_v: learned (default), fixed at d_fixed (forces embedding variance through the factors), or learned with
+        # an inverse-gamma(a, b) prior d_prior that shrinks the view-private residual
+        self.d_fixed, self.d_prior = d_fixed, d_prior
         self.W = nn.ParameterList([nn.Parameter(_pca_init(data.Y[v], data.M[v], q[v]).float()) for v in range(V)])
         if not tied:
             self.R = nn.ParameterList([nn.Parameter(w.detach().clone()) for w in self.W])
         self.mu = nn.ParameterList([nn.Parameter(torch.zeros(p)) for p in data.p])
         self.log_psi = nn.ParameterList([nn.Parameter(torch.zeros(p)) for p in data.p])
-        self.L = nn.ParameterList([nn.Parameter(0.1 * torch.randn(q[v], len(bs.cols[v]))) for v in range(V)])
+        self.L = nn.ParameterList([nn.Parameter(lam_init * torch.randn(q[v], len(bs.cols[v]))) for v in range(V)])
         self.log_d = nn.ParameterList([nn.Parameter(torch.zeros(q[v])) for v in range(V)])
         self.B = nn.Parameter(torch.zeros(bs.K, d))
         if decoder == "mlp":
@@ -78,6 +82,8 @@ class HierarchicalTMCFA(nn.Module):
         return self.psi_floor + torch.nn.functional.softplus(self.log_psi[v])
 
     def dvar(self, v):
+        if self.d_fixed is not None:
+            return torch.full_like(self.log_d[v], self.d_fixed)
         return self.d_floor + torch.exp(self.log_d[v])
 
     # ------------------------------------------------------------------ inference
@@ -200,6 +206,10 @@ class HierarchicalTMCFA(nn.Module):
             a, b = self.psi_prior  # inverse-gamma prior on noise variances
             psi = self.psi(v)
             reg = reg + ((a + 1) * torch.log(psi) + b / psi).sum()
+            if self.d_prior is not None and self.d_fixed is None:
+                a, b = self.d_prior
+                dv = self.dvar(v)
+                reg = reg + ((a + 1) * torch.log(dv) + b / dv).sum()
         return rec + kl_like + reg, rec, kl_like
 
     @torch.no_grad()
@@ -214,7 +224,8 @@ class HierarchicalTMCFA(nn.Module):
         self.alpha.copy_(((num + 2 * a0) / (den + 2 * b0)).clamp(max=1e6))
 
 
-def fit_hvae(data, q, n_steps=3000, lr=5e-3, view_drop=0.0, device="cuda", seed=0, ard_every=50, verbose=False, **kw):
+def fit_hvae(data, q, n_steps=3000, lr=5e-3, view_drop=0.0, device="cuda", seed=0, ard_every=50, ard_start=0, ard=True,
+             verbose=False, callback=None, **kw):
     torch.manual_seed(seed)
     d = data.to(device)
     model = HierarchicalTMCFA(d, q, **kw).to(device)
@@ -231,8 +242,10 @@ def fit_hvae(data, q, n_steps=3000, lr=5e-3, view_drop=0.0, device="cuda", seed=
         loss.backward()
         opt.step()
         sched.step()
-        if step > 0 and step % ard_every == 0:
+        if ard and step > ard_start and step % ard_every == 0:
             model.update_alpha()
+        if callback is not None:
+            callback(step, model)
         hist.append(loss.item())
         if verbose and step % 200 == 0:
             print(step, round(loss.item(), 1), round(rec.item(), 1), round(kl.item(), 1), flush=True)

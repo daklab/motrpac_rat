@@ -22,7 +22,8 @@ from .blocks import BlockStructure
 
 class PartialVAE(nn.Module):
     def __init__(self, data, k_shared=10, k_ome=5, k_tissue=5, k_view=3, d_emb=16, hidden=64, block_emb=8,
-                 ard=True, decoder="linear", dec_hidden=64, pool="mean", n_heads=4):
+                 ard=True, decoder="linear", dec_hidden=64, pool="mean", n_heads=4,
+                 ppca_lambda=1.0, frame_gamma=0.01, ppca_dim=16, ppca_iters=None):
         super().__init__()
         self.bs = bs = BlockStructure(data.ome, data.tissue, k_shared, k_ome, k_tissue, k_view)
         self.p = data.p
@@ -31,6 +32,10 @@ class PartialVAE(nn.Module):
         self.emb = nn.Parameter(0.1 * torch.randn(P, d_emb))
         self.h = nn.Sequential(nn.Linear(d_emb + 1, hidden), nn.ReLU(), nn.Linear(hidden, hidden), nn.ReLU())
         self.pool = pool
+        if pool == "ppca":
+            self.ppca_b = nn.Linear(d_emb, ppca_dim, bias=False)  # b_i = phi_b(e_i)
+            self.ppca_out = nn.Linear(ppca_dim, hidden)
+            self.ppca_lambda, self.frame_gamma, self.ppca_iters = ppca_lambda, frame_gamma, ppca_iters
         if pool == "attention":
             assert hidden % n_heads == 0
             self.n_heads = n_heads
@@ -84,6 +89,11 @@ class PartialVAE(nn.Module):
         self.register_buffer("alpha", torch.ones(bs.K))
         for v in range(V):
             self.register_buffer(f"cols{v}", bs.cols[v])
+            self.register_buffer(f"vblk{v}", torch.tensor([self.block_names.index(bb[0]) for bb in bs.view_blocks[v]], dtype=torch.long))
+
+    @property
+    def view_blocks_idx(self):
+        return [getattr(self, f"vblk{v}") for v in range(len(self.p))]
 
     @property
     def type_idx(self):
@@ -95,18 +105,76 @@ class PartialVAE(nn.Module):
         return [Wm[self.offsets[v]:self.offsets[v + 1], getattr(self, f"cols{v}")] for v in range(len(self.p))]
 
     # -------------------------------------------------------------- encoder
+    def _ppca_pool(self, Ycat, Mcat):
+        """PPCA-inspired missingness-aware aggregation: posterior mean of a local latent state per block,
+        h_nb = P_nb^-1 t_nb, P_nb = lambda I + sum_{observed i in views of b} rho_i b_i b_i^T, t_nb = sum rho_i b_i y_i.
+        ppca_iters=None: exact solve; k >= 0: k steps of diagonally preconditioned conjugate gradient (matrix-free),
+        initialized at the diagonal solve D^-1 t (k=0 is the diagonal approximation)."""
+        N = Ycat.shape[0]
+        V = len(self.p)
+        off = self.offsets
+        b = self.ppca_b(self.emb)  # (P, d)
+        d = b.shape[1]
+        lam = self.ppca_lambda
+        rho = torch.exp(-self.log_psi.detach())  # feature precisions from the decoder noise model
+        w = Mcat * rho[None, :]
+        sl = [slice(off[v], off[v + 1]) for v in range(V)]
+        tv = torch.stack([(w * Ycat)[:, s_] @ b[s_] for s_ in sl], 1)  # (N, V, d)
+        tb = torch.einsum("bv,nvd->nbd", self.memb, tv)
+        if self.ppca_iters is None:
+            outer = (b[:, :, None] * b[:, None, :]).reshape(-1, d * d)
+            Pv = torch.stack([w[:, s_] @ outer[s_] for s_ in sl], 1).view(N, V, d, d)
+            Pb = torch.einsum("bv,nvde->nbde", self.memb, Pv) + lam * torch.eye(d, device=Ycat.device)
+            return self.ppca_out(torch.linalg.solve(Pb, tb[..., None])[..., 0])
+        Dv = torch.stack([w[:, s_] @ (b[s_] ** 2) for s_ in sl], 1)
+        Db = torch.einsum("bv,nvd->nbd", self.memb, Dv) + lam  # diagonal preconditioner
+
+        def matvec(x):  # x: (N, nb, d) -> P_nb x_nb, matrix-free over views
+            out = lam * x
+            for v in range(V):
+                blks = self.view_blocks_idx[v]
+                z = x[:, blks] @ b[sl[v]].T  # (N, |blks|, p_v)
+                out = out.index_add(1, blks, (z * w[:, None, sl[v]]) @ b[sl[v]])
+            return out
+
+        x = tb / Db
+        r = tb - matvec(x)
+        zr = r / Db
+        pdir = zr
+        rz = (r * zr).sum(-1, keepdim=True)
+        for _ in range(self.ppca_iters):
+            Ap = matvec(pdir)
+            alpha = rz / (pdir * Ap).sum(-1, keepdim=True).clamp(min=1e-12)
+            x = x + alpha * pdir
+            r = r - alpha * Ap
+            zr = r / Db
+            rz_new = (r * zr).sum(-1, keepdim=True)
+            pdir = zr + (rz_new / rz.clamp(min=1e-12)) * pdir
+            rz = rz_new
+        return self.ppca_out(x)
+
+    def frame_penalty(self):
+        if self.pool != "ppca" or self.frame_gamma == 0:
+            return 0.0
+        b = self.ppca_b(self.emb)
+        G, d = b.shape
+        return self.frame_gamma * ((b.T @ b / G - torch.eye(d, device=b.device) / d) ** 2).sum()
+
     def encode(self, Ycat, Mcat, X):
         N, P = Ycat.shape
-        s = torch.cat([Ycat[:, :, None], self.emb[None].expand(N, -1, -1)], -1)
-        hs = self.h(s) * Mcat[:, :, None]  # (N, P, H)
         V = len(self.p)
-        H = hs.shape[-1]
         cnt = torch.zeros(N, V, device=Ycat.device).index_add_(1, self.view_of, Mcat)
         vobs = (cnt > 0).float()
         nb = torch.einsum("bv,nv->nb", self.memb, vobs)
+        if self.pool == "ppca":
+            cb = self._ppca_pool(Ycat, Mcat)
+        else:
+            s = torch.cat([Ycat[:, :, None], self.emb[None].expand(N, -1, -1)], -1)
+            hs = self.h(s) * Mcat[:, :, None]  # (N, P, H)
+            H = hs.shape[-1]
         if self.pool == "attention":
             cv, cb = self._attention_pool(hs, Mcat, vobs)
-        else:
+        elif self.pool == "mean":
             sums = torch.zeros(N, V, H, device=Ycat.device).index_add_(1, self.view_of, hs)
             cv = sums / cnt.clamp(min=1)[:, :, None]
             cb = torch.einsum("bv,nvh->nbh", self.memb, cv)  # (N, nblocks, H)
@@ -174,7 +242,7 @@ class PartialVAE(nn.Module):
             yh = self.decode_cat(f)
             rec = rec + 0.5 * (Mcat * ((Ycat - yh) ** 2 * torch.exp(-lp) + lp + math.log(2 * math.pi))).sum()
         rec = rec / n_samples
-        reg = 0.5 * ((self.W * self.Wmask) ** 2 * self.alpha[None, :]).sum()
+        reg = 0.5 * ((self.W * self.Wmask) ** 2 * self.alpha[None, :]).sum() + self.frame_penalty()
         return rec + kl + reg, rec, kl
 
     @torch.no_grad()

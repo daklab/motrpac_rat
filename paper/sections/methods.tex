@@ -53,6 +53,14 @@ c_{nb} = \big\Vert_{j=1}^{J} \sum_{v \in \mathcal{V}_{nb}} \beta^{(j)}_{nbv}\, R
 \end{equation}
 with $Q_j \in \R^{d_k \times d_u}$ and $K_j, R_j \in \R^{d_k \times H}$.
 
+\paragraph{PPCA-inspired missingness-aware aggregation.} As a third alternative, motivated by probabilistic PCA, we treat each observed element as a noisy linear measurement of a local latent state $h_{nb} \in \R^{d}$ ($d=16$) of animal $n$ for block $b$, with prior $h_{nb} \sim \mathcal{N}(0, \lambda^{-1} I)$ ($\lambda = 1$) and $y_{nvi} \mid h_{nb} \sim \mathcal{N}(b_{vi}^\top h_{nb}, \rho_{vi}^{-1})$ for $v \in \mathcal{V}_{nb}$, $i \in \mathcal{O}_{nv}$. Loadings are generated from the feature embeddings, $b_{vi} = \Phi e_{vi}$ with $\Phi \in \R^{d \times d_e}$, and precisions are taken from the decoder noise model, $\rho_{vi} = 1/\psi^v_i$ (without back-propagation through $\psi$). The posterior precision, natural parameter and mean are
+\begin{equation}
+P_{nb} = \lambda I + \sum_{v \in \mathcal{V}_{nb}} \sum_{i \in \mathcal{O}_{nv}} \rho_{vi} b_{vi} b_{vi}^\top, \qquad
+t_{nb} = \sum_{v \in \mathcal{V}_{nb}} \sum_{i \in \mathcal{O}_{nv}} \rho_{vi} b_{vi} y_{nvi}, \qquad
+\hat{h}_{nb} = P_{nb}^{-1} t_{nb},
+\end{equation}
+so unobserved elements and views contribute neither evidence nor precision, and within-view and across-view aggregation are a single sum of natural parameters. The block summary is $c_{nb} = \Gamma \hat{h}_{nb}$ with $\Gamma \in \R^{H \times d}$. We compare the exact solve with matrix-free diagonally preconditioned conjugate gradient (PCG), using the preconditioner $D_{nb} = \lambda \mathbf{1} + \sum_{v,i} \rho_{vi} (b_{vi} \odot b_{vi})$, initialization $\hat{h}^{(0)}_{nb} = D_{nb}^{-1} t_{nb}$ and the product $P_{nb} x = \lambda x + \sum_{v \in \mathcal{V}_{nb}} B_v^\top \big(w_{nv} \odot (B_v x)\big)$, where $B_v \in \R^{p_v \times d}$ stacks the loadings of view $v$ and $w_{nv} \in \R^{p_v}$ has entries $\rho_{vi}$ for observed and 0 for unobserved features. We use 3 PCG iterations, and the diagonal solve (0 iterations) as a compute-matched baseline. A tight-frame penalty $\gamma_B \| \tfrac{1}{G} \bar{B}^\top \bar{B} - \tfrac{1}{d} I \|_F^2$ on the stacked loadings $\bar{B} \in \R^{G \times d}$ of all $G = \sum_v p_v$ features ($\gamma_B = 0.01$) keeps the loading geometry well matched to the diagonal preconditioner.
+
 \paragraph{Variational posterior.} For each block $b$ of type $\tau(b) \in \{S, O, T, V\}$, a type-specific two-layer network $g_{\tau(b)}$ outputs the parameters of a diagonal Gaussian,
 \begin{equation}
 [\mu_{nb}, \log \sigma^2_{nb}] = g_{\tau(b)}\big([c_{nb}, \log(1 + |\mathcal{V}_{nb}|), \chi_n, u_b]\big), \qquad q(f_{nb} \mid y_n) = \mathcal{N}(\mu_{nb}, \mathrm{diag}(\sigma^2_{nb})),

@@ -25,11 +25,21 @@ p.add_argument("--n_prot", type=int, default=2000)
 p.add_argument("--n_ptm", type=int, default=1500)
 p.add_argument("--n_atac", type=int, default=2000)
 p.add_argument("--max_missing", type=float, default=0.2)
+p.add_argument("--select", default="variance", choices=["variance", "communality"],
+               help="variance: top-n most variable features; communality: label-free selection of features that "
+                    "participate in low-rank structure (MP rank + permutation null, FDR 5%%), no cap")
+p.add_argument("--out", default="processed")
+p.add_argument("--skip_tissues", default="TESTES,OVARY")
 args = p.parse_args()
 
 D = os.path.join(args.root, "MotrpacRatTraining6moData", "data")
 X = os.path.join(args.root, "extdata")
-OUT = os.path.join(args.root, "processed")
+OUT = os.path.join(args.root, args.out)
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+from tmcfa.select import select_features
+SKIP = set(args.skip_tissues.split(",")) if args.skip_tissues else set()
+view_info = []
 os.makedirs(OUT, exist_ok=True)
 
 
@@ -75,7 +85,7 @@ def select(M, n_top):
     keep = M.isna().mean(0) <= args.max_missing
     M = M.loc[:, keep]
     M = M.loc[:, M.std(0) > 1e-8]
-    if n_top is not None and M.shape[1] > n_top:
+    if args.select == "variance" and n_top is not None and M.shape[1] > n_top:
         v = M.var(0).sort_values(ascending=False)
         M = M[v.index[:n_top]]
     return M
@@ -90,7 +100,9 @@ full_views = {}
 
 def add_view(ome, tissue, M, n_top):
     tissue = tissue.replace("-", "")
-    if ome in ("TRNSCRPT", "PROT", "PHOSPHO"):
+    if tissue in SKIP:
+        return
+    if ome in ("TRNSCRPT", "PROT", "PHOSPHO") and args.select == "variance":
         F = select(M, None)
         full_views[f"{ome}_{tissue}"] = (F - F.mean(0)) / F.std(0)
     M = select(M, n_top)
@@ -98,6 +110,14 @@ def add_view(ome, tissue, M, n_top):
     bad = [pid for pid in M.index if (pid, tissue, ome) in outlier_pid_tissue]
     M = M.drop(index=bad)
     M = M.loc[M.notna().mean(1) > 0.5]
+    if args.select == "communality":
+        sel = select_features(M.values)
+        view_info.append(dict(view=f"{ome}_{tissue}", n_qc=M.shape[1], rank=sel["rank"], n_kept=int(sel["keep"].sum()),
+                              n_samples=M.shape[0]))
+        print(view_info[-1], flush=True)
+        if sel["keep"].sum() == 0:
+            return
+        M = M.loc[:, sel["keep"]]
     mu, sd = M.mean(0), M.std(0)
     Z = (M - mu) / sd
     name = f"{ome}_{tissue}"
@@ -157,6 +177,8 @@ rats.reset_index().to_csv(f"{OUT}/rats.tsv.gz", sep="\t", index=False)
 ft.to_csv(f"{OUT}/features.tsv.gz", sep="\t", index=False)
 for name, Z in views.items():
     Z.reindex(all_pids).to_parquet(f"{OUT}/Y_{name}.parquet")
+if view_info:
+    pd.DataFrame(view_info).to_csv(f"{OUT}/view_info.tsv", sep="\t", index=False)
 os.makedirs(f"{OUT}/full", exist_ok=True)
 for name, F in full_views.items():
     F.reindex(all_pids).to_parquet(f"{OUT}/full/Y_{name}.parquet")

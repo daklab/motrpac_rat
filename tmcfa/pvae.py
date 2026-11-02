@@ -90,6 +90,29 @@ class PartialVAE(nn.Module):
         for v in range(V):
             self.register_buffer(f"cols{v}", bs.cols[v])
             self.register_buffer(f"vblk{v}", torch.tensor([self.block_names.index(bb[0]) for bb in bs.view_blocks[v]], dtype=torch.long))
+        if pool == "ppca":
+            self._setup_buckets(data.p, n_buckets=6)
+
+    def _setup_buckets(self, p, n_buckets=6):
+        """Group views of similar size; pad features within a bucket (dummy feature index P) and block slots to 4
+        (dummy block index n_blocks), so the PCG matvec runs as a few batched contractions per bucket."""
+        V, P, nblk = len(p), int(sum(p)), len(self.block_names)
+        order = np.argsort(p)
+        groups = np.array_split(order, min(n_buckets, V))
+        self.n_buckets = 0
+        for gi, g in enumerate(groups):
+            if len(g) == 0:
+                continue
+            pmax = max(p[v] for v in g)
+            fidx = torch.full((len(g), pmax), P, dtype=torch.long)
+            bidx = torch.full((len(g), 4), nblk, dtype=torch.long)
+            for j, v in enumerate(g):
+                fidx[j, :p[v]] = torch.arange(self.offsets[v], self.offsets[v + 1])
+                vb = self.view_blocks_idx[v]
+                bidx[j, :len(vb)] = vb
+            self.register_buffer(f"bk_f{self.n_buckets}", fidx)
+            self.register_buffer(f"bk_b{self.n_buckets}", bidx)
+            self.n_buckets += 1
 
     @property
     def view_blocks_idx(self):
@@ -129,13 +152,21 @@ class PartialVAE(nn.Module):
         Dv = torch.stack([w[:, s_] @ (b[s_] ** 2) for s_ in sl], 1)
         Db = torch.einsum("bv,nvd->nbd", self.memb, Dv) + lam  # diagonal preconditioner
 
-        def matvec(x):  # x: (N, nb, d) -> P_nb x_nb, matrix-free over views
-            out = lam * x
-            for v in range(V):
-                blks = self.view_blocks_idx[v]
-                z = x[:, blks] @ b[sl[v]].T  # (N, |blks|, p_v)
-                out = out.index_add(1, blks, (z * w[:, None, sl[v]]) @ b[sl[v]])
-            return out
+        nblk = len(self.block_names)
+        bpad = torch.cat([b, torch.zeros(1, d, device=b.device, dtype=b.dtype)], 0)
+        wpad = torch.cat([w, torch.zeros(N, 1, device=w.device, dtype=w.dtype)], 1)
+        buckets = [(getattr(self, f"bk_f{k}"), getattr(self, f"bk_b{k}")) for k in range(self.n_buckets)]
+        Bb = [bpad[fi] for fi, _ in buckets]  # (V_b, pmax, d)
+        Wb = [wpad[:, fi] for fi, _ in buckets]  # (N, V_b, pmax)
+
+        def matvec(x):  # x: (N, nb, d) -> P_nb x_nb, matrix-free, batched over views within size buckets
+            xpad = torch.cat([x, torch.zeros(N, 1, d, device=x.device, dtype=x.dtype)], 1)
+            out = torch.zeros_like(xpad)
+            for (fi, bi), B_, W_ in zip(buckets, Bb, Wb):
+                xb = xpad[:, bi]  # (N, V_b, 4, d)
+                z = torch.einsum("nvkd,vpd->nvkp", xb, B_) * W_[:, :, None, :]
+                out = out.index_add(1, bi.reshape(-1), torch.einsum("nvkp,vpd->nvkd", z, B_).reshape(N, -1, d))
+            return lam * x + out[:, :nblk]
 
         x = tb / Db
         r = tb - matvec(x)

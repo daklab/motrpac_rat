@@ -31,6 +31,7 @@ ap.add_argument("--c", type=float, default=0.5)
 ap.add_argument("--gamma", type=float, default=10.0)
 ap.add_argument("--pvae_steps", type=int, default=3000)
 ap.add_argument("--task", default="both")
+ap.add_argument("--effect_splits", type=int, default=2)
 args = ap.parse_args()
 os.makedirs("results", exist_ok=True)
 
@@ -93,7 +94,7 @@ if args.task in ("both", "effects"):
     rats = d.extra["rats"]
     for target in ["PROT", "PHOSPHO", "TRNSCRPT"]:
         tv = [v for v in range(d.V) if d.ome[v] == target]
-        for s in range(3):
+        for s in range(args.effect_splits):
             # split animals in half within each sex x group cell; target views of one half are hidden,
             # effects estimated from the remaining data are compared with OLS effects on the hidden half
             rng = np.random.default_rng(500 + s)

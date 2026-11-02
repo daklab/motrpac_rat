@@ -16,6 +16,7 @@ import math
 import numpy as np
 import torch
 import torch.nn as nn
+import torch.utils.checkpoint
 
 from .blocks import BlockStructure
 
@@ -64,13 +65,13 @@ class PartialVAE(nn.Module):
             self.register_buffer(f"type_idx_{t}", torch.tensor([i for i, bt in enumerate(self.block_type) if bt == t], dtype=torch.long))
         # decoder
         self.decoder_type = decoder
-        Wmask = torch.zeros(P, bs.K)
+        # packed loadings: row i holds feature i's loadings on the (<= kc) latent columns of its view,
+        # avoiding a dense P x K matrix (mostly structural zeros)
         off = np.cumsum([0] + list(data.p))
-        for v in range(V):
-            Wmask[off[v]:off[v + 1], bs.cols[v]] = 1
-        self.register_buffer("Wmask", Wmask)
         self.offsets = off
-        self.W = nn.Parameter(0.1 * torch.randn(P, bs.K))
+        kc = max(len(c) for c in bs.cols)
+        self.kc = kc
+        self.W = nn.Parameter(0.1 * torch.randn(P, kc))  # padded entries are unused (sliced out in L)
         self.mu = nn.Parameter(torch.zeros(P))
         self.log_psi = nn.Parameter(torch.zeros(P))
         # latent k -> (block index, position within block)
@@ -91,28 +92,12 @@ class PartialVAE(nn.Module):
             self.register_buffer(f"cols{v}", bs.cols[v])
             self.register_buffer(f"vblk{v}", torch.tensor([self.block_names.index(bb[0]) for bb in bs.view_blocks[v]], dtype=torch.long))
         if pool == "ppca":
-            self._setup_buckets(data.p, n_buckets=6)
+            self._setup_chunks(data.p)
 
-    def _setup_buckets(self, p, n_buckets=6):
-        """Group views of similar size; pad features within a bucket (dummy feature index P) and block slots to 4
-        (dummy block index n_blocks), so the PCG matvec runs as a few batched contractions per bucket."""
-        V, P, nblk = len(p), int(sum(p)), len(self.block_names)
-        order = np.argsort(p)
-        groups = np.array_split(order, min(n_buckets, V))
-        self.n_buckets = 0
-        for gi, g in enumerate(groups):
-            if len(g) == 0:
-                continue
-            pmax = max(p[v] for v in g)
-            fidx = torch.full((len(g), pmax), P, dtype=torch.long)
-            bidx = torch.full((len(g), 4), nblk, dtype=torch.long)
-            for j, v in enumerate(g):
-                fidx[j, :p[v]] = torch.arange(self.offsets[v], self.offsets[v + 1])
-                vb = self.view_blocks_idx[v]
-                bidx[j, :len(vb)] = vb
-            self.register_buffer(f"bk_f{self.n_buckets}", fidx)
-            self.register_buffer(f"bk_b{self.n_buckets}", bidx)
-            self.n_buckets += 1
+    def _setup_chunks(self, p, chunk=65536):
+        """(view, start, end) feature chunks, so per-chunk intermediates (N x 4 x chunk, chunk x d^2) stay small."""
+        self.chunks = [(v, s_, min(s_ + chunk, self.offsets[v + 1]))
+                       for v in range(len(p)) for s_ in range(int(self.offsets[v]), int(self.offsets[v + 1]), chunk)]
 
     @property
     def view_blocks_idx(self):
@@ -124,8 +109,7 @@ class PartialVAE(nn.Module):
 
     @property
     def L(self):
-        Wm = self.W * self.Wmask
-        return [Wm[self.offsets[v]:self.offsets[v + 1], getattr(self, f"cols{v}")] for v in range(len(self.p))]
+        return [self.W[self.offsets[v]:self.offsets[v + 1], :len(getattr(self, f"cols{v}"))] for v in range(len(self.p))]
 
     # -------------------------------------------------------------- encoder
     def _ppca_pool(self, Ycat, Mcat):
@@ -141,32 +125,34 @@ class PartialVAE(nn.Module):
         lam = self.ppca_lambda
         rho = torch.exp(-self.log_psi.detach())  # feature precisions from the decoder noise model
         w = Mcat * rho[None, :]
-        sl = [slice(off[v], off[v + 1]) for v in range(V)]
-        tv = torch.stack([(w * Ycat)[:, s_] @ b[s_] for s_ in sl], 1)  # (N, V, d)
+        ck = torch.utils.checkpoint.checkpoint
+        nblk = len(self.block_names)
+        tv = torch.zeros(N, V, d, device=Ycat.device, dtype=b.dtype)
+        Dv = torch.zeros(N, V, d, device=Ycat.device, dtype=b.dtype)
+        for v, s_, e_ in self.chunks:
+            wc, bc = w[:, s_:e_], b[s_:e_]
+            tv[:, v] += (wc * Ycat[:, s_:e_]) @ bc
+            Dv[:, v] += wc @ (bc ** 2)
         tb = torch.einsum("bv,nvd->nbd", self.memb, tv)
         if self.ppca_iters is None:
-            outer = (b[:, :, None] * b[:, None, :]).reshape(-1, d * d)
-            Pv = torch.stack([w[:, s_] @ outer[s_] for s_ in sl], 1).view(N, V, d, d)
-            Pb = torch.einsum("bv,nvde->nbde", self.memb, Pv) + lam * torch.eye(d, device=Ycat.device)
+            def pchunk(wc, bc):
+                return wc @ (bc[:, :, None] * bc[:, None, :]).reshape(-1, d * d)
+            Pv = torch.zeros(N, V, d * d, device=Ycat.device, dtype=b.dtype)
+            for v, s_, e_ in self.chunks:
+                Pv[:, v] += ck(pchunk, w[:, s_:e_], b[s_:e_], use_reentrant=False)
+            Pb = torch.einsum("bv,nvde->nbde", self.memb, Pv.view(N, V, d, d)) + lam * torch.eye(d, device=Ycat.device)
             return self.ppca_out(torch.linalg.solve(Pb, tb[..., None])[..., 0])
-        Dv = torch.stack([w[:, s_] @ (b[s_] ** 2) for s_ in sl], 1)
         Db = torch.einsum("bv,nvd->nbd", self.memb, Dv) + lam  # diagonal preconditioner
+        vblk = self.view_blocks_idx
 
-        nblk = len(self.block_names)
-        bpad = torch.cat([b, torch.zeros(1, d, device=b.device, dtype=b.dtype)], 0)
-        wpad = torch.cat([w, torch.zeros(N, 1, device=w.device, dtype=w.dtype)], 1)
-        buckets = [(getattr(self, f"bk_f{k}"), getattr(self, f"bk_b{k}")) for k in range(self.n_buckets)]
-        Bb = [bpad[fi] for fi, _ in buckets]  # (V_b, pmax, d)
-        Wb = [wpad[:, fi] for fi, _ in buckets]  # (N, V_b, pmax)
+        def mchunk(xv, wc, bc):  # sum_i w_ni b_i (b_i . x_nk) over a feature chunk; xv: (N, k, d)
+            return torch.einsum("nkp,pd->nkd", torch.einsum("nkd,pd->nkp", xv, bc) * wc[:, None, :], bc)
 
-        def matvec(x):  # x: (N, nb, d) -> P_nb x_nb, matrix-free, batched over views within size buckets
-            xpad = torch.cat([x, torch.zeros(N, 1, d, device=x.device, dtype=x.dtype)], 1)
-            out = torch.zeros_like(xpad)
-            for (fi, bi), B_, W_ in zip(buckets, Bb, Wb):
-                xb = xpad[:, bi]  # (N, V_b, 4, d)
-                z = torch.einsum("nvkd,vpd->nvkp", xb, B_) * W_[:, :, None, :]
-                out = out.index_add(1, bi.reshape(-1), torch.einsum("nvkp,vpd->nvkd", z, B_).reshape(N, -1, d))
-            return lam * x + out[:, :nblk]
+        def matvec(x):  # x: (N, nb, d) -> P_nb x_nb, matrix-free over view/feature chunks (checkpointed)
+            out = lam * x
+            for v, s_, e_ in self.chunks:
+                out = out.index_add(1, vblk[v], ck(mchunk, x[:, vblk[v]], w[:, s_:e_], b[s_:e_], use_reentrant=False))
+            return out
 
         x = tb / Db
         r = tb - matvec(x)
@@ -253,10 +239,15 @@ class PartialVAE(nn.Module):
         return cv, cb
 
     def decode_cat(self, f):
-        y = self.mu + f @ (self.W * self.Wmask).T
-        if self.decoder_type == "mlp":
-            y = y + torch.cat([self.dec_mlp[v](f[:, getattr(self, f"cols{v}")]) for v in range(len(self.p))], 1)
-        return y
+        Ls = self.L
+        parts = []
+        for v in range(len(self.p)):
+            fv = f[:, getattr(self, f"cols{v}")]
+            yv = fv @ Ls[v].T
+            if self.decoder_type == "mlp":
+                yv = yv + self.dec_mlp[v](fv)
+            parts.append(yv)
+        return self.mu + torch.cat(parts, 1)
 
     def decode(self, f):
         y = self.decode_cat(f)
@@ -273,13 +264,20 @@ class PartialVAE(nn.Module):
             yh = self.decode_cat(f)
             rec = rec + 0.5 * (Mcat * ((Ycat - yh) ** 2 * torch.exp(-lp) + lp + math.log(2 * math.pi))).sum()
         rec = rec / n_samples
-        reg = 0.5 * ((self.W * self.Wmask) ** 2 * self.alpha[None, :]).sum() + self.frame_penalty()
+        reg = 0.5 * sum((L_ ** 2 * self.alpha[getattr(self, f"cols{v}")][None, :]).sum() for v, L_ in enumerate(self.L))
+        reg = reg + self.frame_penalty()
         return rec + kl + reg, rec, kl
 
     @torch.no_grad()
     def update_alpha(self, a0=1e-3, b0=1e-3):
-        num = self.Wmask.sum(0)
-        den = ((self.W * self.Wmask) ** 2).sum(0)
+        K = self.alpha.shape[0]
+        num = torch.zeros(K + 1, device=self.W.device)
+        den = torch.zeros(K + 1, device=self.W.device)
+        for v, L_ in enumerate(self.L):
+            c = getattr(self, f"cols{v}")
+            num.index_add_(0, c, torch.full((len(c),), float(L_.shape[0]), device=L_.device))
+            den.index_add_(0, c, (L_ ** 2).sum(0))
+        num, den = num[:K], den[:K]
         self.alpha.copy_(((num + 2 * a0) / (den + 2 * b0)).clamp(max=1e6))
 
 

@@ -29,7 +29,8 @@ fits = {
     "cov": lambda: covariate_predict(dtr.Y, dtr.M, dtr.X),
     "hvae": lambda: fit_hvae(dtr, q, n_steps=3000, k_shared=10, k_ome=5, k_tissue=5, k_view=5).predict(dtr),
     "hvae_mlp": lambda: fit_hvae(dtr, q, n_steps=3000, k_shared=10, k_ome=5, k_tissue=5, k_view=5, decoder="mlp").predict(dtr),
-    "pvae_ppca": lambda: fit_pvae(dtr, n_steps=3000, k_shared=10, k_ome=5, k_tissue=5, k_view=5, pool="ppca", ppca_iters=3).predict(dtr),
+    "pvae_ppca": lambda: fit_pvae(dtr, n_steps=3000, k_shared=10, k_ome=5, k_tissue=5, k_view=5, pool="ppca", ppca_iters=None).predict(dtr),
+    "pvae_ppca_mlp": lambda: fit_pvae(dtr, n_steps=3000, k_shared=10, k_ome=5, k_tissue=5, k_view=5, pool="ppca", decoder="mlp").predict(dtr),
     "tmcfa": lambda: TMCFA(10, 5, 5, 5).fit(dtr).predict(dtr),
     "convex": lambda: ConvexTMCFA(c=0.1).fit(dtr, n_iter=300).predict(),
 }

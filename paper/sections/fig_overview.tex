@@ -3,48 +3,7 @@
 \begin{subfigure}[t]{\textwidth}
 \caption{}
 \centering
-\begin{tikzpicture}[
-  font=\footnotesize,
-  view/.style={draw=black!60, minimum width=0.62cm, minimum height=0.42cm, inner sep=0pt},
-  lat/.style={circle, draw=black!70, minimum size=0.75cm, inner sep=0pt, font=\footnotesize},
-  arr/.style={-{Stealth[length=1.6mm]}, black!55, thick}]
-  % view grid: rows = omes, columns = tissues
-  \foreach \r/\o in {0/RNA,1/ATAC,2/Prot,3/Phos} {
-    \node[anchor=east, font=\scriptsize] at (-0.15, -\r*0.5) {\o};
-    \foreach \c/\t in {0/SKM,1/HRT,2/LIV,3/LUN,4/BAT} {
-      \pgfmathsetmacro{\obs}{(\r==1 && \c==3) || (\r>=2 && \c==4) ? 0 : 1}
-      \ifnum\obs=1
-        \node[view, fill=blue!12] (v\r\c) at (\c*0.7+0.31, -\r*0.5) {};
-      \else
-        \node[view, draw=black!25, dashed] (v\r\c) at (\c*0.7+0.31, -\r*0.5) {};
-      \fi
-    }
-  }
-  \foreach \c/\t in {0/SKM,1/HRT,2/LIV,3/LUN,4/BAT}
-    \node[font=\scriptsize] at (\c*0.7+0.31, 0.45) {\t};
-  \node[font=\scriptsize, text=black!60] at (1.7, -2.05) {views $y^{v}_n$, $v=(\text{ome},\text{tissue})$};
-  % highlight one view and its blocks
-  \node[view, fill=blue!35, draw=black] at (v12) {};
-  \draw[orange!80!black, thick, rounded corners=2pt] ($(v10.north west)+(-0.05,0.05)$) rectangle ($(v14.south east)+(0.05,-0.05)$);
-  \draw[teal!80!black, thick, rounded corners=2pt] ($(v02.north west)+(-0.08,0.08)$) rectangle ($(v32.south east)+(0.08,-0.08)$);
-  % latent variables
-  \node[lat, fill=blue!20] (z) at (6.4, 0.2) {$z_n$};
-  \node[lat, fill=orange!25] (xm) at (6.4, -0.75) {$x^{m}_n$};
-  \node[lat, fill=teal!25] (xt) at (6.4, -1.7) {$x^{t}_n$};
-  \node[lat, fill=yellow!35] (xv) at (7.6, -0.75) {$x^{v}_n$};
-  \node[draw, rounded corners, fill=black!5, minimum width=0.9cm] (chi) at (8.9, -0.75) {$\chi_n$};
-  \draw[arr] (chi) -- (xv);
-  \draw[arr] (chi.north) to[bend right=25] (z);
-  \draw[arr] (chi.south) to[bend left=25] (xt);
-  \node[align=left, anchor=west, font=\scriptsize] at (9.6, -0.75) {sex, training\\duration, sex$\times$duration};
-  \node[align=left, anchor=west] at (4.15, -2.35) {$y^{v}_n = \mu^v + W^{v} z_n + J^{v} x^{m}_n + G^{v} x^{t}_n + L^{v} x^{v}_n + \epsilon^{v}_n$, \quad $f_n \sim \mathcal{N}(B\chi_n, I)$};
-  \draw[arr, blue!60] (z.west) to[out=180,in=20] ($(v14.north east)+(0.1,0)$);
-  \draw[arr, orange!80!black] (xm.west) -- ($(v14.east)+(0.12,0)$);
-  \draw[arr, teal!80!black] (xt.west) to[out=180,in=-20] ($(v34.south east)+(0.1,0.05)$);
-  \node[font=\scriptsize, align=center, text=blue!60!black] at (5.0, 0.55) {shared: all views};
-  \node[font=\scriptsize, align=center, text=orange!70!black] at (5.0, -0.42) {ome: row};
-  \node[font=\scriptsize, align=center, text=teal!70!black] at (5.0, -1.38) {tissue: column};
-\end{tikzpicture}
+\includegraphics[width=\textwidth]{fig1a_schematic.pdf}
 \end{subfigure}
 \begin{subfigure}[t]{\textwidth}
 \caption{}

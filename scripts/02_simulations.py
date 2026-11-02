@@ -83,8 +83,11 @@ for s in settings:
             # choose c on an inner validation split of the training data
             tr2, va = holdout_masks(dtr, frac_views=0.15, seed=1000 + seed)
             d2 = data.with_masks(tr2)
-            scores = [heldout_r2(ConvexTMCFA(c=c).fit(d2, n_iter=300).predict(), data.Y, tr2, va) for c in c_grid]
-            cbest = c_grid[int(np.argmax(scores))]
+            if len(c_grid) > 1:
+                scores = [heldout_r2(ConvexTMCFA(c=c).fit(d2, n_iter=300).predict(), data.Y, tr2, va) for c in c_grid]
+                cbest = c_grid[int(np.argmax(scores))]
+            else:
+                cbest = c_grid[0]
             cv = ConvexTMCFA(c=cbest).fit(dtr, n_iter=300)
             record("Convex", s, seed, cv.block_components(), cv.predict(), cv.effects(dtr, all_coef),
                    time.time() - t0, data, truth, tr, te)

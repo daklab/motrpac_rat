@@ -8,10 +8,7 @@
 \usepackage{booktabs}
 \usepackage[labelfont=bf]{caption}
 \usepackage{subcaption}
-\usepackage{tikz}
-\usetikzlibrary{positioning,fit,arrows.meta,shapes}
-\usepackage[sorting=none,url=false,doi=false,isbn=false,maxbibnames=3,minbibnames=1,natbib=true]{biblatex}
-\addbibresource{main.bib}
+\usepackage[numbers,sort&compress,super]{natbib}
 \usepackage[colorlinks=true,linkcolor=blue!50!black,citecolor=blue!50!black]{hyperref}
 \graphicspath{{figures/}}
 \DeclareMathOperator*{\argmin}{argmin}
@@ -30,7 +27,8 @@
 \input{sections/discussion}
 \input{sections/methods}
 
-\printbibliography
+\bibliographystyle{unsrtnat}
+\bibliography{main}
 
 \clearpage
 \input{sections/supplement}

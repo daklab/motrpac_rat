@@ -53,7 +53,7 @@ class HierarchicalTMCFA(nn.Module):
         self.d_fixed, self.d_prior = d_fixed, d_prior
         # q(f): exact Gaussian given the view messages (default), or amortized by the partial-VAE PPCA encoder
         # (q(u_v | f, y_v) stays exact in both cases)
-        self.encoder = encoder
+        self.encoder, self.enc_kw = encoder, enc_kw
         if encoder == "ppca":
             from .pvae import PartialVAE
             self.enc = PartialVAE(data, k_shared, k_ome, k_tissue, k_view, pool="ppca", ard=False, **(enc_kw or {}))
@@ -63,7 +63,8 @@ class HierarchicalTMCFA(nn.Module):
         if encoder == "hier":
             # hierarchical amortized encoder: exact per-view messages on Lambda_v f, combined within each block into a
             # block-diagonal Gaussian; a shared network per block type adds a residual to its mean and log variance
-            ekw = dict(hidden=64, block_emb=8, **(enc_kw or {}))
+            ekw = dict(hidden=64, block_emb=8)
+            ekw.update({k: v for k, v in (enc_kw or {}).items() if k in ekw})
             names = [b[0] for b in bs.blocks]
             memb = torch.zeros(len(bs.blocks), V)
             for v in range(V):
@@ -189,19 +190,21 @@ class HierarchicalTMCFA(nn.Module):
         Prec, hvec = self._f_natural(J, h, Lp, X)
         if self.encoder == "hier":
             cache = (LA, Ainv_t, Ainv_D, Lp) if Mu is None else self.view_cache(Y, Mu, N)[:4]
-            mf, logv = self._hier_encode(Prec, hvec, M, X)
+            mf, logv = self._hier_encode(Prec, hvec, M, X, residual=(self.enc_kw or {}).get("residual", True))
             return mf, ("diag", logv), cache
         Lf = torch.linalg.cholesky(Prec)
         mf = torch.cholesky_solve(hvec[..., None], Lf)[..., 0]
         return mf, Lf, (LA, Ainv_t, Ainv_D, Lp)
 
-    def _hier_encode(self, Prec, hvec, M, X):
+    def _hier_encode(self, Prec, hvec, M, X, residual=True):
         """Block-diagonal Gaussian from the view messages, plus a learned residual (zero at initialization)."""
         N, K = hvec.shape
         Lbd = torch.linalg.cholesky(Prec * self.bdmask)
         mean0 = torch.cholesky_solve(hvec[..., None], Lbd)[..., 0]
         eye = torch.eye(K, device=X.device, dtype=X.dtype).expand(N, -1, -1)
         logv0 = torch.log(torch.diagonal(torch.cholesky_solve(eye, Lbd), dim1=1, dim2=2))
+        if not residual:  # block-diagonal (mean-field across blocks, diagonal within) Gaussian only
+            return mean0, logv0
         prior = X @ self.B.T
         nblk = self.memb.shape[0]
 

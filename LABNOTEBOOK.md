@@ -53,3 +53,16 @@ Split seed 0, processed_sel, linear decoder, 3000 steps. frac = tr(Lambda Lambda
 In-sample R^2 is 0.83 in every case. The learned D_v acts as unpenalized view-private factors and absorbs most embedding variance; forcing variance through the factors keeps hundreds of factors active (ARD on q_v rows is weak) and overfits. Hypothesis under test: the partial VAE trains with view/element dropout on the encoder input, which makes part of its objective held-out-view prediction; the hVAE was trained with view_drop=0.
 - Dropout test (same split): partial VAE 0.155 (in-sample 0.53); partial VAE without view/element dropout 0.079 (in-sample 0.64); hVAE base 0.033 (in-sample 0.83); hVAE with view dropout 0.2: -5.40 (with D_v prior: -5.43; frac 0.86, ~385 active factors; IMMUNO -18.6).
 - Conclusion: about half of the partial VAE's advantage is input dropout (a held-out-view prediction objective); the rest is regularization from the amortized encoder (lower in-sample fit). The hVAE's exact per-animal posterior fits observed views closely; D_v absorbs embedding variance, so ARD prunes cross-view factors; forcing variance through factors (fixed D, dropout) keeps hundreds of factors active (ARD pools over q_v rows) and overfits N=71. hVAE kept as is, reported as a negative result for held-out prediction (competitive for effect estimation).
+
+## Amortized q(f) for the hierarchical VAE (split seed 0, mean per-view held-out R^2)
+| encoder | dropout | q(u|f,y) mask | R^2 | active factors | frac |
+|---|---|---|---|---|---|
+| exact | none | - | 0.033 | 109 | 0.015 |
+| PPCA (partial-VAE encoder) | 0.2/0.2 | input | -1.21 | 324 | 0.69 |
+| PPCA | 0.2/0.2 | full | 0.157 | 7 | 0.002 |
+| PPCA | none | - | 0.140 | 6 | 0.002 |
+| hierarchical (exact view messages, block-diag Gaussian + residual net) | 0.2/0.2 | input | -2.00 | 341 | 0.70 |
+| hierarchical | 0.2/0.2 | full | 0.142 | 19 | 0.006 |
+| hierarchical | none | - | 0.143 | 32 | 0.015 |
+| partial VAE (reference) | 0.2/0.2 | - | 0.155 | - | - |
+- Amortized/approximate q(f) closes the gap: ARD keeps 6-32 factors instead of 109 (exact). Reconstructing dropped views' embeddings from f alone (u mask = input) breaks every variant. Dropout adds little once q(f) is amortized.

@@ -51,7 +51,7 @@ if args.model == "pvae":
     m.posterior(d)
     Ct = torch.tensor(C, dtype=torch.float32, device="cuda")
 elif args.model == "mofa":
-    m = fit_mofa(d, n_factors=50, seed=args.seed, gpu=True)
+    m = fit_mofa(d, n_factors=50, seed=args.seed, gpu=True, verbose=True)
     Ct = torch.tensor(C, dtype=torch.float32, device="cuda")
 else:
     m = TMCFA(10, 5, 5, 5, seed=args.seed).fit(d, n_iter=500, verbose=True)

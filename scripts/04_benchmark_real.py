@@ -18,7 +18,9 @@ import torch
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from tmcfa.convex import ConvexTMCFA
-from tmcfa.data import holdout_masks, load_processed
+from tmcfa.bidifac import BIDIFACPlus
+from tmcfa.bmtf import BMTF
+from tmcfa.data import holdout_masks, load_atac_gene, load_processed, replace_views
 from tmcfa.graph import build_edges
 from tmcfa.metrics import contrast_matrix, covariate_predict, heldout_r2, ols_effects
 from tmcfa.model_em import TMCFA, build_graph
@@ -34,6 +36,9 @@ ap.add_argument("--root", default="data/processed_sel")
 ap.add_argument("--tag", default="sel", help="suffix for output tables")
 ap.add_argument("--methods", default="tMCFA,MCFA,FA per view,Convex,Partial VAE,Hierarchical VAE")
 ap.add_argument("--gamma", type=float, default=10.0)
+ap.add_argument("--bmtf_k", type=int, default=50)
+ap.add_argument("--bmtf_burnin", type=int, default=3000)
+ap.add_argument("--bmtf_samples", type=int, default=1000)
 ap.add_argument("--mofa_k", type=int, default=50)
 ap.add_argument("--pvae_steps", type=int, default=3000)
 ap.add_argument("--task", default="both")
@@ -63,7 +68,10 @@ def methods():
         "Convex": lambda x: ConvexTMCFA(c=args.c).fit(x, n_iter=300),
         "Partial VAE": lambda x: fit_pvae(x, n_steps=args.pvae_steps, k_shared=10, k_ome=5, k_tissue=5, k_view=5,
                                           pool="ppca", ppca_iters=None),
-        "MOFA+": lambda x: fit_mofa(x, n_factors=args.mofa_k, seed=0, gpu=True),
+        "MOFA+": lambda x: fit_mofa(x, n_factors=args.mofa_k, seed=0, gpu=True, verbose=True),
+        "BIDIFAC+": lambda x: BIDIFACPlus(modules="search").fit(x),
+        "BIDIFAC+ (fixed modules)": lambda x: BIDIFACPlus(modules="fixed").fit(x),
+        "BMTF": lambda x: BMTF(K=args.bmtf_k, burnin=args.bmtf_burnin, n_samples=args.bmtf_samples).fit(x),
         "tMCFA (decoupled E-step)": lambda x: TMCFA(10, 5, 5, 5, estep="bd").fit(x),
         "Hierarchical VAE (decoupled)": lambda x: fit_hvae(x, q, n_steps=args.pvae_steps, k_shared=10, k_ome=5,
                                                            k_tissue=5, k_view=5, encoder="hier",
@@ -79,8 +87,18 @@ def predict(name, m, x):
     return m.predict() if name == "Convex" else m.predict(x)
 
 
+# BMTF needs features matched across tissues: ATAC enters as gene-level accessibility (scored in that space)
+atac_gene = load_atac_gene(d, args.root) if "BMTF" in use else {}
+d_gene = replace_views(d, atac_gene) if atac_gene else d
+
+
+def gene_masks(masks):
+    """Carry animal-view masks over to the gene-level ATAC views."""
+    return [(masks[v].sum(1) > 0).float()[:, None] * d_gene.M[v] if v in atac_gene else masks[v] for v in range(d.V)]
+
+
 def effects(name, m, x):
-    if name == "Convex":
+    if name.startswith(("Convex", "BIDIFAC")):
         e = m.effects(x, all_coef)
     elif name.startswith(("Partial VAE", "Hierarchical VAE")):  # decode-based (handles nonlinear decoders); columns as C
         return [t.detach().cpu().double().numpy() for t in m.group_effects(x.covariate_names)]
@@ -98,20 +116,27 @@ if args.task in ("both", "heldout"):
         tr, te = holdout_masks(d, frac_views=0.15, seed=s)
         dtr = d.with_masks(tr)
         cands = list(methods()) + [("Covariates only", None)]
+        if atac_gene:  # reference for BMTF's gene-level ATAC scores
+            cands.append(("Covariates only (gene-level ATAC)", None))
         for name, fn in cands:
             if (name, s) in done:
                 continue
             t0 = time.time()
+            dd, trs, tes, dtrs = d, tr, te, dtr
+            if name in ("BMTF", "Covariates only (gene-level ATAC)"):
+                trs, tes = gene_masks(tr), gene_masks(te)
+                dd, dtrs = d_gene, d_gene.with_masks(trs)
             if fn is None:
-                pred = covariate_predict(dtr.Y, dtr.M, dtr.X)
+                pred = covariate_predict(dtrs.Y, dtrs.M, dtrs.X)
             else:
-                m = fn(dtr)
-                pred = predict(name, m, dtr)
-            r2v = heldout_r2(pred, d.Y, tr, te, per_view=True)
-            tot = heldout_r2(pred, d.Y, tr, te)
+                m = fn(dtrs)
+                pred = predict(name, m, dtrs)
+            r2v = heldout_r2(pred, dd.Y, trs, tes, per_view=True)
+            tot = heldout_r2(pred, dd.Y, trs, tes)
             for v, val in enumerate(r2v):
                 rows.append(dict(method=name, split=s, view=d.view_names[v], ome=d.ome[v], tissue=d.tissue[v],
-                                 r2=val, r2_pooled=tot, time=time.time() - t0))
+                                 r2=val, r2_pooled=tot, time=time.time() - t0,
+                                 space="gene" if (dd is d_gene and v in atac_gene) else "feature"))
             print(name, s, round(tot, 4), round(float(np.nanmean(r2v)), 4), round(time.time() - t0, 1), flush=True)
             pd.DataFrame(rows).to_csv(out, sep="\t", index=False)
             del pred
@@ -145,6 +170,9 @@ if args.task in ("both", "effects"):
                 t0 = time.time()
                 if fn is None:
                     est = [e @ C for e in ols_effects(dsub.Y, dsub.M, dsub.X)]
+                elif name == "BMTF":
+                    dsg = d_gene.with_masks(gene_masks(masks))
+                    est = effects(name, fn(dsg), dsg)
                 else:
                     est = effects(name, fn(dsub), dsub)
                 for v in tv:

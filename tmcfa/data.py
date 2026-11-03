@@ -127,3 +127,33 @@ def holdout_masks(data, frac_views=0.1, frac_entries=0.0, seed=0):
         train.append(m - te)
         test.append(te)
     return train, test
+
+
+def replace_views(data, frames, ref_masks=None):
+    """Copy of data with some views replaced by other feature sets for the same animals (e.g. gene-level ATAC).
+
+    frames    : dict view index -> DataFrame (animals x features), aligned to data.sample_ids by index
+    ref_masks : optional list of masks in the original feature space; a replaced view keeps only the animals with any
+                observed entry there (so held-out animal-view pairs carry over)
+    """
+    ref = data.M if ref_masks is None else ref_masks
+    Y, M, fids = list(data.Y), list(data.M), list(data.feature_ids)
+    for v, df in frames.items():
+        a = df.reindex(data.sample_ids).values.astype(np.float32)
+        m = ~np.isnan(a) & (ref[v].sum(1) > 0).cpu().numpy()[:, None]
+        Y[v] = torch.from_numpy(np.where(m, a, 0.0))
+        M[v] = torch.from_numpy(m.astype(np.float32))
+        fids[v] = list(df.columns)
+    return MultiViewData(Y, M, data.ome, data.tissue, data.X, data.view_names, data.sample_ids, fids,
+                         data.covariate_names, data.extra)
+
+
+def load_atac_gene(data, root):
+    """Gene-level ATAC frames (scripts/10_atac_gene.py) for the ATAC views of data: dict view index -> DataFrame."""
+    import os
+    out = {}
+    for v, name in enumerate(data.view_names):
+        f = os.path.join(root, "atac_gene", f"Y_{name}.parquet")
+        if data.ome[v] == "ATAC" and os.path.exists(f):
+            out[v] = pd.read_parquet(f)
+    return out

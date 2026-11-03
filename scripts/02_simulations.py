@@ -20,6 +20,7 @@ from tmcfa.model_em import TMCFA
 from tmcfa.pvae import fit_pvae
 from tmcfa.hvae import fit_hvae
 from tmcfa.mofa import fit_mofa
+from tmcfa.bidifac import BIDIFACPlus
 from tmcfa.select import view_ranks
 from tmcfa.simulate import simulate
 
@@ -30,6 +31,7 @@ ap.add_argument("--seeds", type=int, default=3)
 ap.add_argument("--out", default="results/simulations.tsv")
 ap.add_argument("--mofa_k", type=int, default=50)
 ap.add_argument("--mofa_gpu", action="store_true")
+ap.add_argument("--bidifac_device", default="cpu")
 ap.add_argument("--c_grid", default="0.1,0.25,0.5")
 args = ap.parse_args()
 
@@ -116,6 +118,14 @@ for s in settings:
             t0 = time.time()
             mo = fit_mofa(dtr, n_factors=args.mofa_k, seed=seed, gpu=args.mofa_gpu, device="cpu")
             record("MOFA+", s, seed, mo.block_components(), mo.predict(), mo.effects(all_coef), time.time() - t0,
+                   data, truth, tr, te)
+
+        for name, mode in [("BIDIFAC+", "search"), ("BIDIFAC+ (fixed modules)", "fixed")]:
+            if key(name):
+                continue
+            t0 = time.time()
+            bd = BIDIFACPlus(modules=mode, device=args.bidifac_device).fit(dtr)
+            record(name, s, seed, bd.block_components(), bd.predict(), bd.effects(dtr, all_coef), time.time() - t0,
                    data, truth, tr, te)
 
         if not key("Covariates only"):

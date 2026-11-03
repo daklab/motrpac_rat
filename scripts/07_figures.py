@@ -26,6 +26,9 @@ def save(p, name, w, h):
     print("saved", name)
 
 
+SHORT_OME = {"Acetyl": "Ac", "Ubiquityl": "Ub"}  # for narrow facets
+
+
 def ome_cat(s):
     return pd.Categorical(s.map(OME_LABELS), categories=OME_ORDER)
 
@@ -146,7 +149,7 @@ def fig_partition():
     long = ve.rename(columns=BLOCK_NAMES).melt(id_vars=["view", "ome", "tissue"], value_vars=list(BLOCK_COLORS),
                                                var_name="Block", value_name="frac")
     long["Block"] = pd.Categorical(long["Block"], categories=list(BLOCK_COLORS))
-    long["Ome"] = ome_cat(long["ome"])
+    long["Ome"] = ome_cat(long["ome"]).rename_categories(SHORT_OME)
     long["Tissue"] = tissue_cat(long["tissue"])
     a = (ggplot(long, aes("Tissue", "frac", fill="Block")) + geom_col(width=0.8, color="white", size=0.15)
          + facet_grid("~Ome", scales="free_x", space="free_x")
@@ -174,7 +177,7 @@ def fig_partition():
     long = ep.rename(columns=BLOCK_NAMES).melt(id_vars=["view", "ome", "tissue", "sig", "tot_ss"],
                                                value_vars=list(BLOCK_NAMES.values()), var_name="Block", value_name="frac")
     long["Block"] = pd.Categorical(long["Block"], categories=list(BLOCK_NAMES.values()))
-    long["Ome"] = ome_cat(long["ome"])
+    long["Ome"] = ome_cat(long["ome"]).rename_categories(SHORT_OME)
     long["Tissue"] = tissue_cat(long["tissue"])
     lab = long.drop_duplicates("view")
     b = (ggplot(long, aes("Tissue", "frac", fill="Block")) + geom_col(width=0.8, color="white", size=0.15)
@@ -186,6 +189,30 @@ def fig_partition():
                  legend_position="top"))
     save(b, "fig4b_effect_partition", 7.0, 2.7)
     ep.to_csv(f"{R}/{FIT}/effect_partition_with_p.tsv", sep="\t", index=False)
+
+    # model comparison: mean over the views of each ome of the variance fraction per block type
+    models = {"Partial VAE": "fit_pvae", "MOFA+": "fit_mofa", "BIDIFAC+\n(fixed)": "fit_bidifac_fixed",
+              "BIDIFAC+\n(search)": "fit_bidifac"}
+    cmp = []
+    for lab, fd in models.items():
+        f = f"{R}/{fd}/variance_explained.tsv"
+        if os.path.exists(f):
+            x = pd.read_csv(f, sep="\t").groupby("ome")[list("SOTV")].mean().reset_index()
+            x["model"] = lab
+            cmp.append(x)
+    if len(cmp) > 1:
+        cmp = pd.concat(cmp)
+        long = cmp.rename(columns=BLOCK_NAMES).melt(id_vars=["ome", "model"], value_vars=list(BLOCK_NAMES.values()),
+                                                    var_name="Block", value_name="frac")
+        long["Block"] = pd.Categorical(long["Block"], categories=list(BLOCK_NAMES.values()))
+        long["Ome"] = ome_cat(long["ome"])
+        long["model"] = pd.Categorical(long["model"], categories=[m for m in models if m in set(long["model"])])
+        c = (ggplot(long, aes("model", "frac", fill="Block")) + geom_col(width=0.75, color="white", size=0.15)
+             + facet_wrap("~Ome", nrow=1) + scale_fill_manual(values=BLOCK_COLORS)
+             + labs(x="", y="Fraction of variance\n(mean over views)") + theme_pub()
+             + theme(axis_text_x=element_text(rotation=90, ha="center", va="top", size=6), strip_text=element_text(size=6.5),
+                     legend_position="top"))
+        save(c, "fig4c_partition_models", 7.0, 2.8)
 
 
 # ------------------------------------------------------------------ Fig 5: GSEA

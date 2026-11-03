@@ -4,27 +4,37 @@ MOFA+ fits one set of factors shared by all views, with view x factor ARD and sp
 loadings, so which views a factor affects is learned rather than fixed by the ome/tissue design. It has no
 covariate-dependent prior, so covariate effects are estimated in two stages: E[Z] is regressed on the design,
 B = (X'X)^-1 X'E[Z], and the effect on view v is W_v B^T. For the block partition, each factor is assigned post hoc to a
-block type from the views in which it explains variance: >= 2 omes and >= 2 tissues -> shared, one ome -> ome,
-one tissue -> tissue, a single view -> view.
+block type from the views in which it explains more variance than chance (R^2 > active_mult / n_v, n_v animals
+observed in view v; a factor fitted by regression explains about 1 / n_v of noise variance): >= 2 omes and >= 2
+tissues -> shared, one ome -> ome, one tissue -> tissue, a single view -> view; factors active nowhere are left out of
+the block partition.
 """
 import numpy as np
 import pandas as pd
 import torch
 
 
-def fit_mofa(data, n_factors=50, n_iter=1000, seed=0, gpu=True, spikeslab=True, verbose=False, active_r2=0.005,
-             device="cuda"):
+def fit_mofa(data, n_factors=50, n_iter=1000, seed=0, gpu=True, spikeslab=True, verbose=False, active_mult=2.0,
+             device="cuda", max_features=2000, ridge=1.0):
+    """max_features: MOFA+ is fitted on the most variable features of each view (its recommended practice; its
+    run time grows with features and is mostly on the CPU); all other features are then projected onto the
+    factors, by ridge regression of their observed values on the factor posterior (mean and variance)."""
     from mofapy2.run.entry_point import entry_point
     Y = [y.cpu().numpy().astype(np.float32) for y in data.Y]
     M = [m.cpu().numpy() > 0 for m in data.M]
     mu = [np.where(m, y, 0).sum(0) / np.maximum(m.sum(0), 1) for y, m in zip(Y, M)]
-    Yn = [[np.where(m, y - u, np.nan).astype(np.float32)] for y, m, u in zip(Y, M, mu)]
+    sel = []
+    for y, m, u in zip(Y, M, mu):
+        var = (np.where(m, y - u, 0) ** 2).sum(0) / np.maximum(m.sum(0), 1)
+        sel.append(np.sort(np.argsort(-var)[:max_features]) if max_features and len(var) > max_features
+                   else np.arange(len(var)))
+    Yn = [[np.where(m, y - u, np.nan)[:, s].astype(np.float32)] for y, m, u, s in zip(Y, M, mu, sel)]
     names = data.view_names or [f"v{v}" for v in range(data.V)]
     ent = entry_point()
     ent.set_data_options(scale_views=False, scale_groups=False, center_groups=False, use_float32=True)
     ent.set_data_matrix(Yn, views_names=list(names), groups_names=["all"],
                         samples_names=[[str(s) for s in (data.sample_ids or range(data.N))]],
-                        features_names=[[f"{n}:{i}" for i in range(p)] for n, p in zip(names, data.p)])
+                        features_names=[[f"{n}:{i}" for i in s] for n, s in zip(names, sel)])
     ent.set_model_options(factors=n_factors, spikeslab_weights=spikeslab, ard_weights=True, ard_factors=False)
     ent.set_train_options(iter=n_iter, convergence_mode="fast", dropR2=None, gpu_mode=gpu, seed=seed,
                           verbose=False, quiet=not verbose, startELBO=1, freqELBO=5)
@@ -35,7 +45,29 @@ def fit_mofa(data, n_factors=50, n_iter=1000, seed=0, gpu=True, spikeslab=True, 
     Z2 = nodes["Z"].getExpectations()["E2"]
     W = nodes["W"].getExpectation()
     tau = nodes["Tau"].getExpectation()
-    return MOFAWrapper(data, Z, Z2 - Z ** 2, W, mu, tau, device=device, active_r2=active_r2)
+    W = [project_loadings(data.Y[v], data.M[v], mu[v], Z, Z2 - Z ** 2, W[v], sel[v], ridge, device)
+         for v in range(data.V)]
+    return MOFAWrapper(data, Z, Z2 - Z ** 2, W, mu, tau, device=device, active_mult=active_mult)
+
+
+@torch.no_grad()
+def project_loadings(Yv, Mv, mu, Z, Zvar, W_sel, sel, ridge, device, chunk=20000):
+    """Loadings for all features of a view: MOFA+ loadings for the fitted features, ridge regression on q(Z) for the
+    rest (E[z z^T] = mean mean^T + diag var, observed rows only)."""
+    f = lambda a: torch.as_tensor(np.asarray(a), dtype=torch.float32, device=device)
+    Zm, Zv = f(Z), f(Zvar)
+    K = Zm.shape[1]
+    Ezz = Zm[:, :, None] * Zm[:, None, :] + torch.diag_embed(Zv)
+    Yc = (Yv.to(device, torch.float32) - f(mu)) * Mv.to(device, torch.float32)
+    Mf = Mv.to(device, torch.float32)
+    p = Yc.shape[1]
+    W = torch.zeros(p, K, device=device)
+    for s in range(0, p, chunk):
+        e = min(p, s + chunk)
+        A = torch.einsum("np,nkl->pkl", Mf[:, s:e], Ezz) + ridge * torch.eye(K, device=device)
+        W[s:e] = torch.linalg.solve(A, (Yc[:, s:e].T @ Zm)[:, :, None])[:, :, 0]
+    W[torch.as_tensor(sel, device=device)] = f(W_sel)
+    return W.cpu().numpy()
 
 
 def _block_type(omes, tissues):
@@ -51,7 +83,7 @@ def _block_type(omes, tissues):
 
 
 class MOFAWrapper:
-    def __init__(self, data, Z, Zvar, W, mu, tau, device="cuda", active_r2=0.005):
+    def __init__(self, data, Z, Zvar, W, mu, tau, device="cuda", active_mult=2.0):
         f = lambda a: torch.tensor(np.asarray(a), dtype=torch.float32, device=device)
         self.device = device
         self.mean, self.var = f(Z), f(Zvar)
@@ -72,9 +104,10 @@ class MOFAWrapper:
                 pred = self.mean[:, k:k + 1] @ self.W[v][:, k:k + 1].T
                 r2[v, k] = (1 - ((yc - pred * m) ** 2).sum() / tot).item()
         self.r2 = r2
+        n_obs = np.array([float((m.sum(1) > 0).sum()) for m in data.M])
         self.factor_type = []
         for k in range(K):
-            act = np.where(r2[:, k] > active_r2)[0]
+            act = np.where(r2[:, k] > active_mult / n_obs)[0]
             self.factor_type.append(_block_type({self.ome[v] for v in act}, {self.tissue[v] for v in act}))
 
     @property

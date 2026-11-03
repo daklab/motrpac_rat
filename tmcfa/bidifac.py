@@ -37,9 +37,9 @@ def noise_sd(Y, M):
 
 def _soft_svd_gram(Xs, lam_k):
     """Soft-thresholded SVD of Xs (N x p) via its N x N Gram matrix. Returns (estimate, penalty value sum s)."""
-    G = Xs @ Xs.T
+    G = (Xs @ Xs.T).double()
     ev, U = torch.linalg.eigh(G)
-    d = ev.clamp(min=0).sqrt()
+    d, U = ev.clamp(min=0).sqrt().to(Xs.dtype), U.to(Xs.dtype)
     s = (d - lam_k).clamp(min=0)
     keep = s > 0
     if keep.sum() == 0:
@@ -96,7 +96,7 @@ class BIDIFACPlus:
         best_sets, best_vals = [], []
         for _ in range(V):
             Gs = cur_G[None] + torch.stack([Xt_grams[j] for j in rem])
-            ev = torch.linalg.eigvalsh(Gs).flip(-1)[:, : self.num_comp].clamp(min=0).sqrt()
+            ev = torch.linalg.eigvalsh(Gs.double()).flip(-1)[:, : self.num_comp].clamp(min=0).sqrt().to(self.dtype)
             pl = torch.tensor([cur_p + self.p[j] for j in rem], device=self.device, dtype=self.dtype)
             thr = lam * (pl.sqrt() + math.sqrt(self.N))
             val = ((ev - thr[:, None]).clamp(min=0) ** 2).sum(1)
@@ -123,7 +123,7 @@ class BIDIFACPlus:
             if old is not None and old != views:
                 Gold = sum(grams[v] for v in old)
                 Gnew = sum(grams[v] for v in views)
-                f = lambda G, vs: float(((torch.linalg.eigvalsh(G).clamp(min=0).sqrt()
+                f = lambda G, vs: float(((torch.linalg.eigvalsh(G.double()).clamp(min=0).sqrt()
                                           - lam * (math.sqrt(self.N) + math.sqrt(sum(self.p[v] for v in vs))))
                                          .clamp(min=0) ** 2).sum())
                 po, pn = f(Gold, old), f(Gnew, views)
@@ -231,6 +231,19 @@ class BIDIFACPlus:
             A = X.T @ X + 1e-3 * torch.eye(X.shape[1], device=self.device, dtype=self.dtype)
             out.append(torch.linalg.solve(A, X.T @ pred[v][rows])[coef_idx].T)
         return out
+
+    def variance_explained(self, data):
+        d = data.to(self.device, self.dtype)
+        comps = self.block_components()
+        rows = []
+        for v in range(d.V):
+            mu = self.mu[self.colv[v]]
+            tot = (((d.Y[v] - mu) * d.M[v]) ** 2).sum().item()
+            row = {"view": d.view_names[v] if d.view_names else v, "ome": d.ome[v], "tissue": d.tissue[v]}
+            for t in "SOTV":
+                row[t] = ((comps[t][v] ** 2) * d.M[v]).sum().item() / max(tot, 1e-12)
+            rows.append(row)
+        return pd.DataFrame(rows)
 
     def module_table(self, view_names):
         rows = []

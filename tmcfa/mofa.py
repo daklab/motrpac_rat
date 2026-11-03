@@ -15,10 +15,10 @@ import torch
 
 
 def fit_mofa(data, n_factors=50, n_iter=1000, seed=0, gpu=True, spikeslab=True, verbose=False, active_mult=2.0,
-             device="cuda", max_features=2000, ridge=1.0):
+             device="cuda", max_features=2000):
     """max_features: MOFA+ is fitted on the most variable features of each view (its recommended practice; its
     run time grows with features and is mostly on the CPU); all other features are then projected onto the
-    factors, by ridge regression of their observed values on the factor posterior (mean and variance)."""
+    factors under its view-wise ARD prior (project_loadings)."""
     from mofapy2.run.entry_point import entry_point
     Y = [y.cpu().numpy().astype(np.float32) for y in data.Y]
     M = [m.cpu().numpy() > 0 for m in data.M]
@@ -45,15 +45,19 @@ def fit_mofa(data, n_factors=50, n_iter=1000, seed=0, gpu=True, spikeslab=True, 
     Z2 = nodes["Z"].getExpectations()["E2"]
     W = nodes["W"].getExpectation()
     tau = nodes["Tau"].getExpectation()
-    W = [project_loadings(data.Y[v], data.M[v], mu[v], Z, Z2 - Z ** 2, W[v], sel[v], ridge, device)
-         for v in range(data.V)]
+    alphaW = nodes["AlphaW"].getExpectation()
+    tau_sel = [np.asarray(t).reshape(-1, np.shape(t)[-1]).mean(0) for t in tau]
+    W = [project_loadings(data.Y[v], data.M[v], mu[v], Z, Z2 - Z ** 2, W[v], sel[v], np.asarray(alphaW[v]),
+                          tau_sel[v], device) for v in range(data.V)]
+    tau = [np.full(data.p[v], np.median(tau_sel[v])) for v in range(data.V)]
     return MOFAWrapper(data, Z, Z2 - Z ** 2, W, mu, tau, device=device, active_mult=active_mult)
 
 
 @torch.no_grad()
-def project_loadings(Yv, Mv, mu, Z, Zvar, W_sel, sel, ridge, device, chunk=20000):
-    """Loadings for all features of a view: MOFA+ loadings for the fitted features, ridge regression on q(Z) for the
-    rest (E[z z^T] = mean mean^T + diag var, observed rows only)."""
+def project_loadings(Yv, Mv, mu, Z, Zvar, W_sel, sel, alpha, tau_sel, device, chunk=20000, n_iter=5):
+    """Loadings for all features of a view: MOFA+ loadings for the fitted features; for the rest, the posterior mean
+    under MOFA+'s view-wise ARD prior w_dk ~ N(0, 1 / alpha_vk) given q(Z) (E[z z^T] = mean mean^T + diag var,
+    observed rows only), alternated with the feature's noise variance (initialized at the view's median)."""
     f = lambda a: torch.as_tensor(np.asarray(a), dtype=torch.float32, device=device)
     Zm, Zv = f(Z), f(Zvar)
     K = Zm.shape[1]
@@ -62,10 +66,19 @@ def project_loadings(Yv, Mv, mu, Z, Zvar, W_sel, sel, ridge, device, chunk=20000
     Mf = Mv.to(device, torch.float32)
     p = Yc.shape[1]
     W = torch.zeros(p, K, device=device)
+    al = f(alpha).clamp(max=1e8)
+    psi0 = 1.0 / float(np.median(tau_sel))
+    nobs = Mf.sum(0).clamp(min=1)
     for s in range(0, p, chunk):
         e = min(p, s + chunk)
-        A = torch.einsum("np,nkl->pkl", Mf[:, s:e], Ezz) + ridge * torch.eye(K, device=device)
-        W[s:e] = torch.linalg.solve(A, (Yc[:, s:e].T @ Zm)[:, :, None])[:, :, 0]
+        A = torch.einsum("np,nkl->pkl", Mf[:, s:e], Ezz)
+        b = (Yc[:, s:e].T @ Zm)[:, :, None]
+        psi = torch.full((e - s,), psi0, device=device)
+        for _ in range(n_iter):
+            w = torch.linalg.solve(A + torch.diag_embed(psi[:, None] * al[None]), b)[:, :, 0]
+            sse = (Yc[:, s:e] ** 2).sum(0) - 2 * (w * b[:, :, 0]).sum(1) + torch.einsum("pk,pkl,pl->p", w, A, w)
+            psi = (sse / nobs[s:e]).clamp(min=1e-2)
+        W[s:e] = w
     W[torch.as_tensor(sel, device=device)] = f(W_sel)
     return W.cpu().numpy()
 

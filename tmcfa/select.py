@@ -16,6 +16,7 @@ import torch
 def _mp_median(beta):
     """Median of the Marchenko-Pastur law with ratio beta <= 1 and unit variance."""
     from scipy import integrate, optimize
+    beta = min(beta, 0.999)  # the density diverges at 0 when beta = 1
     lo, hi = (1 - np.sqrt(beta)) ** 2, (1 + np.sqrt(beta)) ** 2
     dens = lambda x: np.sqrt(max((hi - x) * (x - lo), 0)) / (2 * np.pi * beta * x)
     return optimize.brentq(lambda m: integrate.quad(dens, lo, m)[0] - 0.5, lo, hi)

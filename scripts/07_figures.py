@@ -262,6 +262,37 @@ def fig_gsea():
              + theme(axis_text_x=element_text(rotation=90, ha="center", va="top", size=6), axis_text_y=element_text(size=6),
                      panel_grid_major_y=element_blank(), axis_line=element_blank(), axis_ticks=element_blank()))
         save(p, "fig6_gsea_components", 7.0, max(2.5, 0.12 * len(order) + 1.2))
+    # model total effect vs per-feature regression (OLS): significant terms and NES agreement per view
+    mo = g[g["ranking"].isin(["total", "ols"])].copy()
+    if mo["ranking"].nunique() == 2:
+        lib_lab = {"MSigDB_Hallmark_2020": "Hallmark", "Reactome_2022": "Reactome", "KEGG_2021_Human": "KEGG"}
+        mo["Library"] = pd.Categorical(mo["library"].map(lib_lab), categories=list(lib_lab.values()))
+        n = (mo.assign(sig=mo["fdr"] < 0.05).groupby(["view", "ome", "Library", "ranking"], observed=True)["sig"].sum()
+             .unstack("ranking").reset_index())
+        n["Ome"] = ome_cat(n["ome"]).remove_unused_categories()
+        n.to_csv(f"{R}/{FIT}/gsea/gsea_vs_ols_counts.tsv", sep="\t", index=False)
+        lim = max(n["total"].max(), n["ols"].max()) + 1
+        p = (ggplot(n, aes("ols + 1", "total + 1", color="Ome")) + geom_abline(linetype="dashed", color="#8a8984", size=0.4)
+             + geom_point(size=2, alpha=0.85) + facet_wrap("~Library", scales="free")
+             + scale_x_log10() + scale_y_log10()
+             + scale_color_manual(values={"RNA": "#2a78d6", "Protein": "#eb6834", "Phospho": "#1baf7a"})
+             + labs(x="Gene sets at FDR < 0.05, per-feature regression (+1)", y="Gene sets at FDR < 0.05,\npartial VAE (+1)",
+                    color="") + theme_pub())
+        save(p, "fig5c_gsea_vs_ols", 7.0, 2.6)
+        w = mo.pivot_table(index=["view", "ome", "Library", "term"], columns="ranking", values="nes", observed=True).dropna()
+        cor = (w.groupby(level=["view", "ome", "Library"], observed=True)
+               .apply(lambda d: d["total"].corr(d["ols"])).rename("r").reset_index())
+        cor["Ome"] = ome_cat(cor["ome"]).remove_unused_categories()
+        cor["tissue"] = cor["view"].str.split("_", n=1).str[1]
+        cor["Tissue"] = tissue_cat(cor["tissue"])
+        cor.to_csv(f"{R}/{FIT}/gsea/gsea_vs_ols_nes_cor.tsv", sep="\t", index=False)
+        p = (ggplot(cor, aes("Tissue", "r", color="Library")) + geom_hline(yintercept=0, color="#8a8984", size=0.4)
+             + geom_point(size=2, alpha=0.85, position=position_dodge(width=0.5))
+             + facet_grid("~Ome", scales="free_x", space="free_x")
+             + scale_color_manual(values={"Hallmark": "#2a78d6", "Reactome": "#eb6834", "KEGG": "#1baf7a"})
+             + labs(x="", y="NES correlation,\npartial VAE vs regression", color="") + theme_pub()
+             + theme(axis_text_x=element_text(rotation=90, ha="center", va="top", size=6)))
+        save(p, "fig5d_gsea_nes_cor", 7.0, 2.6)
 
 
 if __name__ == "__main__":

@@ -14,6 +14,7 @@ from tmcfa.plotting import (BLOCK_COLORS, BLOCK_NAMES, DIVERGING, METHOD_COLORS,
 warnings.filterwarnings("ignore")
 FIG = "paper/figures"
 R = "results"
+FIT = os.environ.get("FIT", "fit_pvae")
 os.makedirs(FIG, exist_ok=True)
 TISSUE_ORDER = ["SKMGN", "SKMVL", "HEART", "LUNG", "LIVER", "KIDNEY", "WATSC", "BAT", "ADRNL", "SPLEEN", "SMLINT",
                 "COLON", "CORTEX", "HIPPOC", "HYPOTH", "BLOOD", "PLASMA", "VENACV", "OVARY", "TESTES"]
@@ -137,7 +138,7 @@ def fig_real():
 
 # ------------------------------------------------------------------ Fig 4: variance and effect partition
 def fig_partition():
-    f = f"{R}/fit/variance_explained.tsv"
+    f = f"{R}/{FIT}/variance_explained.tsv"
     if not os.path.exists(f):
         return
     ve = pd.read_csv(f, sep="\t")
@@ -154,9 +155,9 @@ def fig_partition():
                                strip_text=element_text(size=6.5), legend_position="top"))
     save(a, "fig4a_variance", 7.0, 2.7)
 
-    f = f"{R}/fit/effect_partition.tsv"
+    f = f"{R}/{FIT}/effect_partition.tsv"
     ep = pd.read_csv(f, sep="\t")
-    perm_f = f"{R}/fit/permutation_null.tsv"
+    perm_f = f"{R}/{FIT}/permutation_null.tsv"
     if os.path.exists(perm_f):
         null = pd.read_csv(perm_f, sep="\t")
         null["tot"] = null[list("SOTV")].sum(1)
@@ -184,12 +185,12 @@ def fig_partition():
          + theme(axis_text_x=element_text(rotation=90, ha="center", va="top", size=5.5), strip_text=element_text(size=6.5),
                  legend_position="top"))
     save(b, "fig4b_effect_partition", 7.0, 2.7)
-    ep.to_csv(f"{R}/fit/effect_partition_with_p.tsv", sep="\t", index=False)
+    ep.to_csv(f"{R}/{FIT}/effect_partition_with_p.tsv", sep="\t", index=False)
 
 
 # ------------------------------------------------------------------ Fig 5: GSEA
 def fig_gsea():
-    f = f"{R}/fit/gsea/gsea_effects.tsv"
+    f = f"{R}/{FIT}/gsea/gsea_effects.tsv"
     if not os.path.exists(f):
         return
     g = pd.read_csv(f, sep="\t")

@@ -19,6 +19,7 @@ from tmcfa.metrics import block_rel_err, contrast_matrix, covariate_predict, eff
 from tmcfa.model_em import TMCFA
 from tmcfa.pvae import fit_pvae
 from tmcfa.hvae import fit_hvae
+from tmcfa.mofa import fit_mofa
 from tmcfa.select import view_ranks
 from tmcfa.simulate import simulate
 
@@ -27,6 +28,8 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--p", type=int, default=150)
 ap.add_argument("--seeds", type=int, default=3)
 ap.add_argument("--out", default="results/simulations.tsv")
+ap.add_argument("--mofa_k", type=int, default=50)
+ap.add_argument("--mofa_gpu", action="store_true")
 ap.add_argument("--c_grid", default="0.1,0.25,0.5")
 args = ap.parse_args()
 
@@ -108,6 +111,12 @@ for s in settings:
             hv = fit_hvae(dtr, q, n_steps=4000, k_shared=6, k_ome=3, k_tissue=3, k_view=3, seed=seed, decoder="mlp")
             record("Hierarchical VAE", s, seed, hv.block_components(dtr), hv.predict(dtr),
                    hv.group_effects(real.covariate_names), time.time() - t0, data, truth, tr, te, contrasted=True)
+
+        if not key("MOFA+"):
+            t0 = time.time()
+            mo = fit_mofa(dtr, n_factors=args.mofa_k, seed=seed, gpu=args.mofa_gpu, device="cpu")
+            record("MOFA+", s, seed, mo.block_components(), mo.predict(), mo.effects(all_coef), time.time() - t0,
+                   data, truth, tr, te)
 
         if not key("Covariates only"):
             t0 = time.time()

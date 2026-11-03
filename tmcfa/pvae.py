@@ -322,6 +322,64 @@ class PVAEWrapper:
         self.model, self.device = model, device
         self.bs = model.bs
 
+    # ---- TMCFA-compatible interface for interpretation (linear decoder)
+    @property
+    def L(self):
+        return [l.detach() for l in self.model.L]
+
+    @property
+    def B(self):
+        return self.model.B.detach()
+
+    @torch.no_grad()
+    def posterior(self, data):
+        """Encoder mean and variance of f with all observed data as input (N x K each); cached as .mean, .var."""
+        d = data.to(self.device)
+        Ycat, Mcat = d.concat()
+        mean, logv = self.model.encode(Ycat, Mcat, d.X)
+        self.mean, self.var = mean, logv.exp()
+        return mean, self.var
+
+    @torch.no_grad()
+    def block_effects(self, coef_idx):
+        """Dict block_type -> list over views of p_v x len(coef_idx) effects through that block type."""
+        res = {t: [] for t in "SOTV"}
+        Ls, B = self.L, self.B
+        for v in range(len(Ls)):
+            c = self.bs.cols[v].to(self.device)
+            for t in "SOTV":
+                e = torch.zeros(Ls[v].shape[0], len(coef_idx), device=self.device)
+                for name, pos in self.bs.view_block_pos[v].items():
+                    if self.bs.block_type_of(name) == t:
+                        pos = pos.to(self.device)
+                        e += Ls[v][:, pos] @ B[c[pos]][:, coef_idx]
+                res[t].append(e)
+        return res
+
+    @torch.no_grad()
+    def project_features(self, v, Ynew, Mnew, n_iter=10, psi_floor=1e-2):
+        """Loadings for additional features of view v (N x q data, mask) given the encoder posterior q(f)
+        (call posterior() first): one regression step with the fitted ARD precisions, alternated with the noise
+        variance. Returns (mu (q,), Lambda (q, K_v), psi (q,))."""
+        Ynew, Mnew = Ynew.to(self.device, torch.float32), Mnew.to(self.device, torch.float32)
+        c = self.bs.cols[v].to(self.device)
+        N = Ynew.shape[0]
+        Ef = torch.cat([torch.ones(N, 1, device=self.device), self.mean[:, c]], 1)
+        Et = Ef[:, :, None] * Ef[:, None, :]
+        Et[:, 1:, 1:] += torch.diag_embed(self.var[:, c])
+        A = torch.einsum("np,nkl->pkl", Mnew, Et)
+        b = (Mnew * Ynew).T @ Ef
+        reg = torch.cat([torch.full((1,), 1e-6, device=self.device), self.model.alpha[c]])
+        psi = torch.ones(Ynew.shape[1], device=self.device)
+        for _ in range(n_iter):
+            w = torch.linalg.solve(A + torch.diag_embed(psi[:, None] * reg[None, :]), b[:, :, None])[:, :, 0]
+            sse = (Mnew * Ynew ** 2).sum(0) - 2 * (w * b).sum(1) + torch.einsum("pk,pkl,pl->p", w, A, w)
+            psi = (sse / Mnew.sum(0).clamp(min=1)).clamp(min=psi_floor)
+        return w[:, 0], w[:, 1:], psi
+
+    def state_dict(self):
+        return {k: t.detach().cpu().contiguous() for k, t in self.model.state_dict().items()}
+
     @torch.no_grad()
     def transform(self, data):
         d = data.to(self.device)

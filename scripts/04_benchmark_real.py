@@ -23,6 +23,7 @@ from tmcfa.graph import build_edges
 from tmcfa.metrics import contrast_matrix, covariate_predict, heldout_r2, ols_effects
 from tmcfa.model_em import TMCFA, build_graph
 from tmcfa.pvae import fit_pvae
+from tmcfa.mofa import fit_mofa
 from tmcfa.hvae import fit_hvae
 
 warnings.filterwarnings("ignore")
@@ -33,6 +34,7 @@ ap.add_argument("--root", default="data/processed_sel")
 ap.add_argument("--tag", default="sel", help="suffix for output tables")
 ap.add_argument("--methods", default="tMCFA,MCFA,FA per view,Convex,Partial VAE,Hierarchical VAE")
 ap.add_argument("--gamma", type=float, default=10.0)
+ap.add_argument("--mofa_k", type=int, default=50)
 ap.add_argument("--pvae_steps", type=int, default=3000)
 ap.add_argument("--task", default="both")
 ap.add_argument("--effect_splits", type=int, default=2)
@@ -61,6 +63,7 @@ def methods():
         "Convex": lambda x: ConvexTMCFA(c=args.c).fit(x, n_iter=300),
         "Partial VAE": lambda x: fit_pvae(x, n_steps=args.pvae_steps, k_shared=10, k_ome=5, k_tissue=5, k_view=5,
                                           pool="ppca", ppca_iters=None),
+        "MOFA+": lambda x: fit_mofa(x, n_factors=args.mofa_k, seed=0, gpu=True),
         "tMCFA (decoupled E-step)": lambda x: TMCFA(10, 5, 5, 5, estep="bd").fit(x),
         "Hierarchical VAE (decoupled)": lambda x: fit_hvae(x, q, n_steps=args.pvae_steps, k_shared=10, k_ome=5,
                                                            k_tissue=5, k_view=5, encoder="hier",

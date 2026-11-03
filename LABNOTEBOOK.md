@@ -95,3 +95,8 @@ In-sample R^2 is 0.83 in every case. The learned D_v acts as unpenalized view-pr
 - NES agreement between the two rankings, median correlation per view: RNA 0.56, protein 0.61, phospho 0.43. It is negative in RNA VENACV and HIPPOC.
 - Caveat: model effects are low-rank projections, so genes' scores are correlated through shared loadings, and gene-set permutation does not account for this. The higher counts are not by themselves evidence of better power.
 - Figures: fig5 (RNA and protein Hallmark heatmaps), fig5c (significant set counts vs OLS), fig5d (NES correlation), fig6 (S/T/V components, RNA).
+
+### MOFA+ held-out view prediction (2026-11-03)
+- MOFA+ held-out R² on real split 0 is strongly negative: mean per view −4.0 on all features, −16 on the fitted top-variance features; RNA −15. The projection of the remaining features is not the cause.
+- Cause: factors whose values are near zero (sd ≈ 0.1) for training animals observed in a view, but large (|z| 2–7) for some held-out animals, driven by those animals' other views. The view's loadings are then extrapolated, giving predictions 5–20× the data scale for those animals (TRNSCRPT_BAT, TRNSCRPT_BLOOD, METAB_HEART). This persists with K = 15 and 300 features per view.
+- Re-inferring factors under a factor-wise empirical prior N(0, mean E[z²]) made it worse (the prior variance includes the held-out animals' large values). Reverted; MOFA+ is reported with its native imputation.

@@ -1,1 +1,57 @@
-% placeholder: supplement
+\section*{Supplementary information}
+\setcounter{table}{0}
+\renewcommand{\thetable}{S\arabic{table}}
+
+\begin{table}[h]
+\centering
+\small
+\caption{\textbf{PPCA aggregation solvers on the full feature set} (1,198,628 features, $N=71$). Time for one forward and backward pass, peak GPU memory and relative error of the block summaries with respect to the exact solve, for latent dimension $d$ and 0, 3 or 10 iterations of diagonally preconditioned CG.}
+\label{tab:pcg}
+\begin{tabular}{rlrrr}
+\toprule
+$d$ & solver & time (s) & memory (GB) & rel. error \\
+\midrule
+16 & exact & 0.27 & 2.5 & -- \\
+16 & PCG, 0 & 0.08 & 2.4 & 0.50 \\
+16 & PCG, 3 & 0.45 & 2.5 & 0.24 \\
+16 & PCG, 10 & 1.11 & 2.5 & 0.05 \\
+32 & exact & 0.24 & 3.3 & -- \\
+32 & PCG, 3 & 0.54 & 2.7 & 0.14 \\
+32 & PCG, 10 & 1.36 & 2.7 & 0.03 \\
+64 & exact & 0.64 & 5.9 & -- \\
+64 & PCG, 3 & 0.81 & 3.1 & 0.06 \\
+64 & PCG, 10 & 2.07 & 3.3 & 0.02 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[h]
+\centering
+\small
+\caption{\textbf{Diagnosing the hierarchical model} (one held-out split, mean per-view R$^2$). ``Factor share'', median over views of $\mathrm{tr}(\Lambda^v\Lambda^{v\top}) / (\mathrm{tr}(\Lambda^v\Lambda^{v\top}) + \mathrm{tr}\, D^v)$; ``active'', factors with ARD precision below $10^3$ (of 475). Dropout: views and elements removed from the encoder input with probability 0.2; ``u from f'' reconstructs dropped views through $q(u \mid f)$ alone, ``u full'' lets $q(u \mid f, y)$ use all observed data. In-sample R$^2$ was 0.77--0.83 for all hierarchical variants.}
+\label{tab:hvae}
+\begin{tabular}{llrrr}
+\toprule
+$q(f)$ & variant & factor share & active & held-out R$^2$ \\
+\midrule
+exact & -- & 0.015 & 109 & 0.033 \\
+exact & ARD from step 1500 & 0.15 & 306 & $-0.42$ \\
+exact & no ARD & 0.34 & 475 & $-0.61$ \\
+exact & $D^v \sim$ IG(2, 0.05) & 0.14 & 210 & $-0.16$ \\
+exact & $D^v = 0.1$ & 0.96 & 353 & $-1.00$ \\
+exact & $D^v = 0.01$ & 0.99 & 410 & $-1.86$ \\
+exact & dropout, u from f & 0.86 & 383 & $-5.40$ \\
+block mean-field & -- & 0.047 & 84 & 0.014 \\
+decoupled blocks & -- & 0.011 & 29 & 0.138 \\
+decoupled + residual network & -- & 0.015 & 32 & 0.143 \\
+decoupled + residual network & dropout, u full & 0.006 & 19 & 0.142 \\
+PPCA encoder & -- & 0.002 & 6 & 0.140 \\
+PPCA encoder & dropout, u full & 0.002 & 7 & 0.157 \\
+PPCA encoder & dropout, u from f & 0.69 & 324 & $-1.21$ \\
+\midrule
+\multicolumn{2}{l}{partial VAE (reference)} & & & 0.155 \\
+\multicolumn{2}{l}{partial VAE without dropout} & & & 0.079 \\
+\multicolumn{2}{l}{tMCFA, exact / mean-field / decoupled E-step} & & & 0.135 / 0.136 / 0.122 \\
+\bottomrule
+\end{tabular}
+\end{table}

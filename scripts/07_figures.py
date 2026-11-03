@@ -35,12 +35,12 @@ def tissue_cat(s):
 
 # ------------------------------------------------------------------ Fig 1b: data overview
 def fig_data():
-    ft = pd.read_csv("data/processed/features.tsv.gz", sep="\t", low_memory=False)
+    ft = pd.read_csv("data/processed_sel/features.tsv.gz", sep="\t", low_memory=False)
     rows = []
     for v, sub in ft.groupby("view"):
         if sub.tissue.iloc[0] in ("TESTES", "OVARY"):
             continue
-        y = pd.read_parquet(f"data/processed/Y_{v}.parquet")
+        y = pd.read_parquet(f"data/processed_sel/Y_{v}.parquet")
         rows.append(dict(view=v, ome=sub.ome.iloc[0], tissue=sub.tissue.iloc[0], p=len(sub),
                          n=int((y.notna().mean(1) > 0).sum())))
     df = pd.DataFrame(rows)
@@ -96,20 +96,23 @@ def fig_sim():
 
 # ------------------------------------------------------------------ Fig 3: real benchmarks
 def fig_real():
-    f = f"{R}/real_heldout.tsv"
+    f = f"{R}/real_heldout_sel.tsv"
     if os.path.exists(f):
         h = pd.read_csv(f, sep="\t")
         meths = [m for m in METHOD_ORDER if m in set(h["method"])]
-        pooled = h.groupby(["method", "split"])["r2_pooled"].first().reset_index()
-        pooled["method"] = pd.Categorical(pooled["method"], categories=list(reversed(meths)))
+        pooled = h.groupby(["method", "split"])["r2"].mean().rename("r2_pooled").reset_index()  # mean over views
+        order = pooled.groupby("method")["r2_pooled"].mean().sort_values().index.tolist()
+        pooled["method"] = pd.Categorical(pooled["method"], categories=order)
         a = (ggplot(pooled, aes("method", "r2_pooled", color="method")) + geom_hline(yintercept=0, color="#8a8984", size=0.3)
              + stat_summary(fun_y=np.mean, geom="bar", fill="none", width=0.6, size=0.5)
              + geom_jitter(width=0.12, height=0, size=1.2)
              + scale_color_manual(values=METHOD_COLORS, guide=None) + coord_flip()
-             + labs(x="", y="Held-out view R$^2$ (pooled)") + theme_pub() + theme(panel_grid_major_y=element_blank(),
+             + labs(x="", y="Held-out view R$^2$ (mean over views)") + theme_pub() + theme(panel_grid_major_y=element_blank(),
                                                                                panel_grid_major_x=element_line(color="#ecebe8", size=0.3)))
-        save(a, "fig3a_real_heldout", 3.3, 2.4)
-        pv = h.groupby(["method", "ome", "view"])["r2"].mean().reset_index()
+        save(a, "fig3a_real_heldout", 3.6, 2.6)
+        main = ["tMCFA", "FA per view", "Convex", "Partial VAE", "Hierarchical VAE (decoupled)", "Covariates only"]
+        meths = [m for m in meths if m in main]
+        pv = h[h["method"].isin(meths)].groupby(["method", "ome", "view"])["r2"].mean().reset_index()
         pv["Ome"] = ome_cat(pv["ome"])
         pv["method"] = pd.Categorical(pv["method"], categories=meths)
         b = (ggplot(pv, aes("Ome", "r2", color="method")) + geom_hline(yintercept=0, color="#8a8984", size=0.3)
@@ -117,7 +120,7 @@ def fig_real():
              + scale_color_manual(values=METHOD_COLORS, name="") + coord_cartesian(ylim=(-0.6, 0.8))
              + labs(x="", y="Held-out view R$^2$ (per view)") + theme_pub())
         save(b, "fig3b_real_heldout_ome", 7.0, 2.5)
-    f = f"{R}/real_effects.tsv"
+    f = f"{R}/real_effects_sel.tsv"
     if os.path.exists(f):
         e = pd.read_csv(f, sep="\t")
         meths = [m for m in METHOD_ORDER if m in set(e["method"])]

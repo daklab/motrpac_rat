@@ -4,11 +4,15 @@ from plotnine import element_blank, element_line, element_rect, element_text, th
 # categorical slots (fixed order); colors follow the entity
 METHOD_COLORS = {
     "tMCFA": "#2a78d6",
+    "tMCFA (decoupled E-step)": "#8fb8ea",
     "tMCFA + graph": "#6250d6",
     "MCFA": "#1baf7a",
     "FA per view": "#eda100",
     "Convex": "#eb6834",
     "Partial VAE": "#e87ba4",
+    "Partial VAE (mean pool)": "#f2b8cf",
+    "Hierarchical VAE": "#6250d6",
+    "Hierarchical VAE (decoupled)": "#a99ce8",
     "Covariates only": "#8a8984",
     "OLS (subsample)": "#8a8984",
 }

@@ -100,3 +100,9 @@ In-sample R^2 is 0.83 in every case. The learned D_v acts as unpenalized view-pr
 - MOFA+ held-out R² on real split 0 is strongly negative: mean per view −4.0 on all features, −16 on the fitted top-variance features; RNA −15. The projection of the remaining features is not the cause.
 - Cause: factors whose values are near zero (sd ≈ 0.1) for training animals observed in a view, but large (|z| 2–7) for some held-out animals, driven by those animals' other views. The view's loadings are then extrapolated, giving predictions 5–20× the data scale for those animals (TRNSCRPT_BAT, TRNSCRPT_BLOOD, METAB_HEART). This persists with K = 15 and 300 features per view.
 - Re-inferring factors under a factor-wise empirical prior N(0, mean E[z²]) made it worse (the prior variance includes the held-out animals' large values). Reverted; MOFA+ is reported with its native imputation.
+
+### GSEA label-permutation null (2026-11-03)
+- 5 within-sex permutations of training-group labels (same as the effect permutation null). The partial VAE was refit and projected onto all measured genes; OLS was rerun on the permuted design. Preranked GSEA was then run as for the observed data (`scripts/12_gsea_null.py`).
+- Gene sets at FDR < 0.05 per view under permuted labels, median: OLS Hallmark 5, Reactome 29, KEGG 11; partial VAE Hallmark 14, Reactome 116, KEGG 49. Observed medians: OLS 9/65/29, partial VAE 16/140/57.
+- Fraction of null tests with nominal p < 0.05: OLS 0.21, partial VAE 0.31. Gene-set-permutation GSEA is miscalibrated for both, more so for the model (low-rank effects correlate genes through shared loadings).
+- Reactome: the observed count exceeds the maximum of the 5 permutations in 4 of 31 views for the partial VAE (PHOSPHO_LIVER, PHOSPHO_WATSC, PROT_SKMGN, TRNSCRPT_BLOOD/COLON) and in 9 of 31 for OLS. Most per-view GSEA results are within the label-permutation null for both rankings, so the higher model counts are mostly inflation.

@@ -6,7 +6,10 @@ Each ome m is a tensor Y_m (N animals x D_m features x L_m tissues); features mu
     Y_m[n, d, l] = sum_k X[n, k] U[l, k] W_m[d, k] + e,   e ~ N(0, 1 / tau_m),
 X ~ N(0, I) (animal scores), U (tissue profiles, shared across omes, element-wise ARD), W_m = Z_mk * w with w
 element-wise ARD and a spike-and-slab indicator Z_mk (ome-component activity, sampled after z_start iterations),
-tau_m ~ Gamma (one noise precision per ome, the default 'S' setting). Hyperparameters and update order follow the R
+tau_m ~ Gamma (one noise precision per ome, the default 'S' setting). ARD is view-wise (the authors' elementwiseAlpha =
+FALSE option; one precision per component for U and per ome x component for W): with the element-wise default, a
+loading with no data behind it (a component with near-zero tissue profile in all tissues of an ome) does a random walk
+under the Gamma(1, 1) hyperprior and diverged on MoTrPAC. Hyperparameters and update order follow the R
 defaults (a0 = b0 = 1, Beta(1, 1) on the activity probability, columns of X and U rescaled to unit s.d. with the
 scale moved to W).
 
@@ -23,9 +26,10 @@ import torch
 
 class BMTF:
     def __init__(self, K=50, burnin=3000, n_samples=1000, z_start=500, a0=1.0, b0=1.0, a0t=1.0, b0t=1.0,
-                 init_tau=1e3, seed=0, device="cuda", dtype=torch.float32, verbose=False):
+                 init_tau=1e3, elementwise_alpha=False, seed=0, device="cuda", dtype=torch.float32, verbose=False):
         self.K, self.burnin, self.n_samples, self.z_start = K, burnin, n_samples, z_start
         self.a0, self.b0, self.a0t, self.b0t, self.init_tau = a0, b0, a0t, b0t, init_tau
+        self.elementwise_alpha = elementwise_alpha
         self.seed, self.device, self.dtype, self.verbose = seed, device, dtype, verbose
 
     # ------------------------------------------------------------------ tensors from views
@@ -157,11 +161,19 @@ class BMTF:
             self.U = self.U / Ru
             self.W = [w * Ru for w in self.W]
             # ---- ARD precisions (element-wise), zero loadings drawn from the prior
-            alphaU = self._gamma(torch.full_like(self.U, self.a0 + 0.5), self.b0 + self.U ** 2 / 2) + 1e-7
-            for m in range(M):
-                nz = self.W[m] != 0
-                shape = torch.where(nz, self.a0 + 0.5, self.a0)
-                alpha[m] = self._gamma(shape, self.b0 + self.W[m] ** 2 / 2) + 1e-7
+            if self.elementwise_alpha:
+                alphaU = self._gamma(torch.full_like(self.U, self.a0 + 0.5), self.b0 + self.U ** 2 / 2) + 1e-7
+                for m in range(M):
+                    nz = self.W[m] != 0
+                    shape = torch.where(nz, self.a0 + 0.5, self.a0)
+                    alpha[m] = self._gamma(shape, self.b0 + self.W[m] ** 2 / 2) + 1e-7
+            else:  # view-wise: one precision per component (U) and per ome x component (W)
+                aU = self._gamma(torch.full((K,), self.a0 + L / 2, device=dev, dtype=dt), self.b0 + (self.U ** 2).sum(0) / 2)
+                alphaU = aU[None].expand(L, K).clone() + 1e-7
+                for m in range(M):
+                    am = self._gamma(torch.full((K,), self.a0 + D[m] / 2, device=dev, dtype=dt),
+                                     self.b0 + (self.W[m] ** 2).sum(0) / 2)
+                    alpha[m] = am[None].expand(D[m], K).clone() + 1e-7
             # ---- noise and imputation
             sse_tot = 0.0
             for m in range(M):

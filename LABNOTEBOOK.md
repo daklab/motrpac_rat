@@ -106,3 +106,17 @@ In-sample R^2 is 0.83 in every case. The learned D_v acts as unpenalized view-pr
 - Gene sets at FDR < 0.05 per view under permuted labels, median: OLS Hallmark 5, Reactome 29, KEGG 11; partial VAE Hallmark 14, Reactome 116, KEGG 49. Observed medians: OLS 9/65/29, partial VAE 16/140/57.
 - Fraction of null tests with nominal p < 0.05: OLS 0.21, partial VAE 0.31. Gene-set-permutation GSEA is miscalibrated for both, more so for the model (low-rank effects correlate genes through shared loadings).
 - Reactome: the observed count exceeds the maximum of the 5 permutations in 5 of 31 views for the partial VAE (PHOSPHO_LIVER, PHOSPHO_WATSC, PROT_SKMGN, TRNSCRPT_BLOOD/COLON) and in 9 of 31 for OLS. Most per-view GSEA results are within the label-permutation null for both rankings, so the higher model counts are mostly inflation.
+
+### Correlation-adjusted gene set tests: low-rank CAMERA for the partial VAE (2026-11-04)
+- `tmcfa/camera.py`, `scripts/13_camera.py`. The projected effect of feature d is e_d = l_d^T beta (l_d: projected loadings, beta: 8-week effect on the factors, averaged over sexes). The set statistic, mean standardized effect in the set minus outside, is a_S^T beta, so its variance a_S^T Sigma a_S is exact under the model's low-rank covariance. This replaces CAMERA's estimated VIF.
+- To avoid the circularity of encoder means (which see the design), factors are re-inferred by the exact Gaussian posterior under the fitted linear decoder with prior N(0, I). beta and Sigma come from regressing these posterior means on the design. Calibration at the factor level: null z from 2000 within-sex label permutations has median sd 1.03.
+- Baseline: CAMERA (no moderation) on per-feature regression, with residual correlations.
+- Gene sets at FDR < 0.05, total over 31 views (median per view):
+
+  | Method | Hallmark | Reactome | KEGG |
+  |---|---|---|---|
+  | Partial VAE | 261 (5) | 4530 (84) | 1424 (13) |
+  | Regression | 26 (0) | 212 (1) | 153 (0) |
+
+  Strongest partial VAE views are RNA BAT/BLOOD/SKMGN/SKMVL, protein LIVER/SKMGN and phospho LIVER. Set z-scores correlate with regression CAMERA z at 0.83–0.90 per ome.
+- Caveat: the test conditions on the loadings, which were fit with the real labels. Validation queued: the same test on 5 refits with permuted labels (`12_gsea_null.py --save_model`, `13_camera.py --perm b`), where the FDR < 0.05 rate should be near zero.

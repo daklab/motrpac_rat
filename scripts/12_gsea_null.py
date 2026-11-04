@@ -7,7 +7,7 @@ Gene-set counts at FDR < 0.05 under permuted labels show how far each ranking's 
 correlation between genes through shared loadings is retained under permutation, but GSEA's gene-set permutation
 does not account for it.
 
---stage fit (GPU): writes <out>/effects_perm<b>.parquet
+--stage fit (GPU): writes <out>/effects_perm<b>.parquet (and model_perm<b>.safetensors with --save_model)
 --stage gsea (CPU): writes <out>/gsea_null.tsv (view, ranking, perm, library, term, nes, pval, fdr)
 """
 import argparse
@@ -19,6 +19,7 @@ import numpy as np
 import pandas as pd
 import pyreadr
 import torch
+from safetensors.torch import save_file
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from tmcfa.data import design_matrix, load_processed
@@ -37,6 +38,7 @@ ap.add_argument("--perm_gsea", type=int, default=1000)
 ap.add_argument("--omes", default="TRNSCRPT,PROT,PHOSPHO")
 ap.add_argument("--libs", default="MSigDB_Hallmark_2020,Reactome_2022,KEGG_2021_Human")
 ap.add_argument("--out", default="results/fit_pvae/gsea_null")
+ap.add_argument("--save_model", action="store_true", help="also save each permuted fit (for 13_camera.py --perm)")
 args = ap.parse_args()
 os.makedirs(args.out, exist_ok=True)
 omes = args.omes.split(",")
@@ -64,11 +66,14 @@ if args.stage == "fit":
     Ct = torch.tensor(C[:, i8], dtype=torch.float32, device="cuda")
     for b in range(args.n_perm):
         f_out = f"{args.out}/effects_perm{b}.parquet"
-        if os.path.exists(f_out):
+        f_model = f"{args.out}/model_perm{b}.safetensors"
+        if os.path.exists(f_out) and (not args.save_model or os.path.exists(f_model)):
             continue
         d.X = torch.tensor(permuted_design(b))
         m = fit_pvae(d, n_steps=args.steps, seed=0, k_shared=10, k_ome=5, k_tissue=5, k_view=5, pool="ppca")
         m.posterior(d)
+        if args.save_model:
+            save_file(m.state_dict(), f_model)
         rows = []
         for v in views:
             F = full_view(v)

@@ -53,3 +53,25 @@ def prerank_all(scores, libraries, **kw):
         r.insert(0, "library", lib)
         rows.append(r)
     return pd.concat(rows, ignore_index=True)
+
+
+def ortholog_mapper(pkg_data_dir):
+    """Returns f(view, feature_ids) -> array of human ortholog symbols (NaN if unmapped), using the MoTrPAC feature-to-gene
+    and rat-to-human maps. RNA features are Ensembl genes; protein/PTM feature IDs fall back to their accession without
+    the site suffix."""
+    import pyreadr
+    rd = lambda f: next(iter(pyreadr.read_r(os.path.join(pkg_data_dir, f)).values()))
+    f2g = rd("FEATURE_TO_GENE.rda")
+    r2h = rd("RAT_TO_HUMAN_GENE.rda").drop_duplicates("RAT_SYMBOL").set_index("RAT_SYMBOL")["HUMAN_ORTHOLOG_SYMBOL"]
+    fid2sym = f2g.dropna(subset=["feature_ID", "gene_symbol"]).drop_duplicates("feature_ID").set_index("feature_ID")["gene_symbol"]
+    ens2sym = f2g.dropna(subset=["ensembl_gene", "gene_symbol"]).drop_duplicates("ensembl_gene").set_index("ensembl_gene")["gene_symbol"]
+
+    def f(view, fids):
+        fids = pd.Series(fids)
+        if view.startswith("TRNSCRPT"):
+            sym = fids.map(ens2sym)
+        else:
+            base = fids.where(fids.isin(fid2sym.index), fids.str.replace(r"_[A-Za-z0-9]+$", "", regex=True))
+            sym = base.map(fid2sym)
+        return sym.map(r2h).values
+    return f

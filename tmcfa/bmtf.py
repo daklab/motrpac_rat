@@ -176,7 +176,10 @@ class BMTF:
                 self._accumulate_effects(data)
             self.trace.append(dict(iter=it, sse=sse_tot, active=int(Z.sum().item()), tau=tau.tolist()))
             if self.verbose and it % 250 == 0:
-                print("bmtf", it, round(sse_tot, 1), "active", int(Z.sum().item()), [round(t, 2) for t in tau.tolist()], flush=True)
+                print("bmtf", it, round(sse_tot, 1), "active", int(Z.sum().item()), "tau", [round(t, 2) for t in tau.tolist()],
+                      "max|X| %.1f max|U| %.1f" % (self.X.abs().max(), self.U.abs().max()),
+                      "max|W|", [round(float(w.abs().max()), 1) for w in self.W],
+                      "max|imputed|", [round(float((self.Y[m] * self.na[m]).abs().max()), 1) for m in range(M)], flush=True)
         self.pred_mean = [a / self.n_samples for a in acc_pred]
         self.eff_mean = [a / self.n_samples for a in self.eff_acc]
         self.Z, self.tau = Z, tau

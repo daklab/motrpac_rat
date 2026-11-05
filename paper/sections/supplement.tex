@@ -55,3 +55,12 @@ PPCA encoder & dropout, u from f & 0.69 & 324 & $-1.21$ \\
 \bottomrule
 \end{tabular}
 \end{table}
+
+\setcounter{figure}{0}
+\renewcommand{\thefigure}{S\arabic{figure}}
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.85\textwidth]{figS_enrich_null.pdf}
+\caption{\textbf{Calibration of gene set tests.} Reactome sets at FDR $< 0.05$ per RNA, protein and phospho view with real training-group labels against the mean over five refits with labels shuffled within sex. Left, preranked GSEA (gene permutation) of the partial VAE effect and of the per-feature regression effect. Right, low-rank CAMERA for the partial VAE and CAMERA for per-feature regression. Dashed line, equality.}
+\label{fig:enrichnull}
+\end{figure}

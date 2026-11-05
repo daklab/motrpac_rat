@@ -215,87 +215,119 @@ def fig_partition():
         save(c, "fig4c_partition_models", 7.0, 2.8)
 
 
-# ------------------------------------------------------------------ Fig 5: GSEA
+# ------------------------------------------------------------------ Fig 5/6: gene set tests (low-rank CAMERA)
+LIB_LABELS = {"MSigDB_Hallmark_2020": "Hallmark", "Reactome_2022": "Reactome", "KEGG_2021_Human": "KEGG"}
+
+
+def _set_heatmap(sub, facet=None, zlim=6):
+    sub = sub.copy()
+    order = sub.groupby("term")["z"].mean().sort_values().index
+    sub["term"] = pd.Categorical(sub["term"], categories=order)
+    sub["Tissue"] = tissue_cat(sub["tissue"])
+    sub["zc"] = sub["z"].clip(-zlim, zlim)
+    sub["star"] = np.where(sub["fdr"] < 0.05, "•", "")
+    p = (ggplot(sub, aes("Tissue", "term", fill="zc")) + geom_tile(color="white", size=0.3)
+         + geom_text(aes(label="star"), size=5)
+         + scale_fill_gradient2(low=DIVERGING[0], mid=DIVERGING[1], high=DIVERGING[2], midpoint=0, limits=(-zlim, zlim),
+                                name="z")
+         + labs(x="", y="") + theme_pub()
+         + theme(axis_text_x=element_text(rotation=90, ha="center", va="top", size=6), axis_text_y=element_text(size=6),
+                 panel_grid_major_y=element_blank(), axis_line=element_blank(), axis_ticks=element_blank()))
+    if facet:
+        p = p + facet_grid(f"~{facet}", scales="free_x", space="free_x")
+    return p, len(order)
+
+
 def fig_gsea():
-    f = f"{R}/{FIT}/gsea/gsea_effects.tsv"
+    f = f"{R}/{FIT}/camera/camera.tsv"
     if not os.path.exists(f):
         return
     g = pd.read_csv(f, sep="\t")
     g["ome"] = g["view"].str.split("_").str[0]
     g["tissue"] = g["view"].str.split("_", n=1).str[1]
-    hall = g[(g["library"] == "MSigDB_Hallmark_2020") & g["ranking"].isin(["total", "S", "T", "V"])].copy()
-    for ome, w in [("TRNSCRPT", 7.0), ("PROT", 4.5)]:
-        sub = hall[(hall["ome"] == ome) & (hall["ranking"] == "total")]
-        if sub.empty:
-            continue
+    hall = g[(g["library"] == "MSigDB_Hallmark_2020") & (g["method"] == "Partial VAE")]
+    # Fig 5a/b: total 8-week effect, Hallmark sets significant in several tissues
+    for ome, w, nmin in [("TRNSCRPT", 7.0, 4), ("PROT", 4.2, 3)]:
+        sub = hall[(hall["ome"] == ome) & (hall["component"] == "total")]
         nsig = sub.groupby("term")["fdr"].apply(lambda x: (x < 0.05).sum())
-        keep = nsig[nsig >= (4 if ome == "TRNSCRPT" else 2)].index
-        sub = sub[sub["term"].isin(keep)].copy()
+        sub = sub[sub["term"].isin(nsig[nsig >= nmin].index)]
         if sub.empty:
             continue
-        order = sub.groupby("term")["nes"].mean().sort_values().index
-        sub["term"] = pd.Categorical(sub["term"], categories=order)
-        sub["Tissue"] = tissue_cat(sub["tissue"])
-        sub["star"] = np.where(sub["fdr"] < 0.05, "•", "")
-        p = (ggplot(sub, aes("Tissue", "term", fill="nes")) + geom_tile(color="white", size=0.4)
-             + geom_text(aes(label="star"), size=6)
-             + scale_fill_gradient2(low=DIVERGING[0], mid=DIVERGING[1], high=DIVERGING[2], midpoint=0, name="NES")
-             + labs(x="", y="") + theme_pub()
-             + theme(axis_text_x=element_text(angle=45, hjust=1), axis_text_y=element_text(size=6),
-                     panel_grid_major_y=element_blank(), axis_line=element_blank(), axis_ticks=element_blank()))
-        save(p, f"fig5_gsea_{ome.lower()}", w, max(2.5, 0.12 * len(order) + 1.0))
-    # shared vs tissue-specific components for RNA
-    sub = hall[(hall["ome"] == "TRNSCRPT") & hall["ranking"].isin(["S", "T", "V"])].copy()
+        p, n = _set_heatmap(sub)
+        save(p, f"fig5_camera_{ome.lower()}", w, max(2.5, 0.12 * n + 1.0))
+    # Fig 6: RNA effect through the shared, tissue and view blocks
+    sub = hall[(hall["ome"] == "TRNSCRPT") & hall["component"].isin(["S", "T", "V"])].copy()
     if not sub.empty:
         nsig = sub.groupby("term")["fdr"].apply(lambda x: (x < 0.05).sum())
-        keep = nsig[nsig >= 10].index
-        sub = sub[sub["term"].isin(keep)].copy()
-        order = sub.groupby("term")["nes"].mean().sort_values().index
-        sub["term"] = pd.Categorical(sub["term"], categories=order)
-        sub["Tissue"] = tissue_cat(sub["tissue"])
-        sub["Component"] = pd.Categorical(sub["ranking"].map(BLOCK_NAMES), categories=["Shared", "Tissue", "View"])
-        sub["star"] = np.where(sub["fdr"] < 0.05, "•", "")
-        p = (ggplot(sub, aes("Tissue", "term", fill="nes")) + geom_tile(color="white", size=0.3)
-             + geom_text(aes(label="star"), size=5) + facet_grid("~Component", scales="free_x", space="free_x")
-             + scale_fill_gradient2(low=DIVERGING[0], mid=DIVERGING[1], high=DIVERGING[2], midpoint=0, name="NES")
-             + labs(x="", y="") + theme_pub()
-             + theme(axis_text_x=element_text(rotation=90, ha="center", va="top", size=6), axis_text_y=element_text(size=6),
-                     panel_grid_major_y=element_blank(), axis_line=element_blank(), axis_ticks=element_blank()))
-        save(p, "fig6_gsea_components", 7.0, max(2.5, 0.12 * len(order) + 1.2))
-    # model total effect vs per-feature regression (OLS): significant terms and NES agreement per view
-    mo = g[g["ranking"].isin(["total", "ols"])].copy()
-    if mo["ranking"].nunique() == 2:
-        lib_lab = {"MSigDB_Hallmark_2020": "Hallmark", "Reactome_2022": "Reactome", "KEGG_2021_Human": "KEGG"}
-        mo["Library"] = pd.Categorical(mo["library"].map(lib_lab), categories=list(lib_lab.values()))
-        n = (mo.assign(sig=mo["fdr"] < 0.05).groupby(["view", "ome", "Library", "ranking"], observed=True)["sig"].sum()
-             .unstack("ranking").reset_index())
-        n["Ome"] = ome_cat(n["ome"]).remove_unused_categories()
-        n.to_csv(f"{R}/{FIT}/gsea/gsea_vs_ols_counts.tsv", sep="\t", index=False)
-        lim = max(n["total"].max(), n["ols"].max()) + 1
-        p = (ggplot(n, aes("ols + 1", "total + 1", color="Ome")) + geom_abline(linetype="dashed", color="#8a8984", size=0.4)
-             + geom_point(size=2, alpha=0.85) + facet_wrap("~Library", scales="free")
-             + scale_x_log10() + scale_y_log10()
-             + scale_color_manual(values={"RNA": "#2a78d6", "Protein": "#eb6834", "Phospho": "#1baf7a"})
-             + labs(x="Gene sets at FDR < 0.05, per-feature regression (+1)", y="Gene sets at FDR < 0.05,\npartial VAE (+1)",
-                    color="") + theme_pub())
-        save(p, "fig5c_gsea_vs_ols", 7.0, 2.6)
-        w = mo.pivot_table(index=["view", "ome", "Library", "term"], columns="ranking", values="nes", observed=True).dropna()
-        cor = (w.groupby(level=["view", "ome", "Library"], observed=True)
-               .apply(lambda d: d["total"].corr(d["ols"])).rename("r").reset_index())
-        cor["Ome"] = ome_cat(cor["ome"]).remove_unused_categories()
-        cor["tissue"] = cor["view"].str.split("_", n=1).str[1]
-        cor["Tissue"] = tissue_cat(cor["tissue"])
-        cor.to_csv(f"{R}/{FIT}/gsea/gsea_vs_ols_nes_cor.tsv", sep="\t", index=False)
-        p = (ggplot(cor, aes("Tissue", "r", color="Library")) + geom_hline(yintercept=0, color="#8a8984", size=0.4)
-             + geom_point(size=2, alpha=0.85, position=position_dodge(width=0.5))
-             + facet_grid("~Ome", scales="free_x", space="free_x")
-             + scale_color_manual(values={"Hallmark": "#2a78d6", "Reactome": "#eb6834", "KEGG": "#1baf7a"})
-             + labs(x="", y="NES correlation,\npartial VAE vs regression", color="") + theme_pub()
-             + theme(axis_text_x=element_text(rotation=90, ha="center", va="top", size=6)))
-        save(p, "fig5d_gsea_nes_cor", 7.0, 2.6)
+        sub = sub[sub["term"].isin(nsig[nsig >= 12].index)].copy()
+        sub["Component"] = pd.Categorical(sub["component"].map(BLOCK_NAMES), categories=["Shared", "Tissue", "View"])
+        p, n = _set_heatmap(sub, facet="Component")
+        save(p, "fig6_camera_components", 7.0, max(2.5, 0.12 * n + 1.2))
+    # Fig 5c: significant Reactome sets per view, observed vs shuffled-label refits, partial VAE vs regression
+    perm = [pd.read_csv(f"{R}/{FIT}/camera/camera_perm{b}.tsv", sep="\t").assign(perm=b) for b in range(5)
+            if os.path.exists(f"{R}/{FIT}/camera/camera_perm{b}.tsv")]
+    tot = g[g["component"] == "total"]
+    obs = (tot.assign(n=tot["fdr"] < 0.05).groupby(["view", "ome", "tissue", "method", "library"])["n"].sum()
+           .reset_index().assign(kind="Observed"))
+    rows = [obs]
+    if perm:
+        pm = pd.concat(perm)
+        if "component" in pm:
+            pm = pm[pm["component"] == "total"]
+        pm["ome"] = pm["view"].str.split("_").str[0]
+        pm["tissue"] = pm["view"].str.split("_", n=1).str[1]
+        nul = (pm.assign(n=pm["fdr"] < 0.05).groupby(["view", "ome", "tissue", "method", "library", "perm"])["n"].sum()
+               .groupby(["view", "ome", "tissue", "method", "library"]).mean().reset_index()
+               .assign(kind="Shuffled labels (mean of 5)"))
+        rows.append(nul)
+    cnt = pd.concat(rows)
+    cnt.to_csv(f"{R}/{FIT}/camera/sig_counts.tsv", sep="\t", index=False)
+    sub = cnt[cnt["library"] == "Reactome_2022"].copy()
+    sub["Ome"] = ome_cat(sub["ome"]).remove_unused_categories()
+    sub["Tissue"] = tissue_cat(sub["tissue"])
+    sub["Method"] = pd.Categorical(sub["method"], categories=["Partial VAE", "Per-feature regression"])
+    p = (ggplot(sub, aes("Tissue", "n + 1", color="Method", shape="kind"))
+         + geom_point(size=2, alpha=0.85, position=position_dodge(width=0.5))
+         + facet_grid("~Ome", scales="free_x", space="free_x") + scale_y_log10()
+         + scale_color_manual(values={"Partial VAE": METHOD_COLORS.get("Partial VAE", "#2a78d6"),
+                                      "Per-feature regression": "#8a8984"})
+         + scale_shape_manual(values={"Observed": "o", "Shuffled labels (mean of 5)": "x"})
+         + labs(x="", y="Reactome sets at\nFDR < 0.05 (+1)", color="", shape="") + theme_pub()
+         + theme(axis_text_x=element_text(rotation=90, ha="center", va="top", size=6), legend_position="top"))
+    save(p, "fig5c_camera_counts", 7.0, 2.8)
+
+
+def fig_enrich_null():
+    """Supplement: significant Reactome sets per view, observed vs shuffled-label refits, preranked GSEA vs CAMERA."""
+    fg, fn = f"{R}/{FIT}/gsea/gsea_effects.tsv", f"{R}/{FIT}/gsea_null/gsea_null.tsv"
+    fc = f"{R}/{FIT}/camera/sig_counts.tsv"
+    if not all(os.path.exists(f) for f in (fg, fn, fc)):
+        return
+    lab = {"total": "Partial VAE", "ols": "Per-feature regression"}
+    g = pd.read_csv(fg, sep="\t", usecols=["view", "ranking", "library", "fdr"])
+    g = g[g["ranking"].isin(lab) & (g["library"] == "Reactome_2022")]
+    o = g.assign(n=g["fdr"] < 0.05).groupby(["view", "ranking"])["n"].sum().reset_index().assign(kind="Observed")
+    nl = pd.read_csv(fn, sep="\t")
+    nl = nl[nl["library"] == "Reactome_2022"]
+    nu = (nl.assign(n=nl["fdr"] < 0.05).groupby(["view", "ranking", "perm"])["n"].sum().groupby(["view", "ranking"])
+          .mean().reset_index().assign(kind="Shuffled"))
+    gs = pd.concat([o, nu]).assign(Method=lambda x: x["ranking"].map(lab), Test="Preranked GSEA")
+    cc = pd.read_csv(fc, sep="\t")
+    cc = cc[cc["library"] == "Reactome_2022"].assign(Method=lambda x: x["method"], Test="Low-rank CAMERA / CAMERA",
+                                                     kind=lambda x: np.where(x["kind"] == "Observed", "Observed", "Shuffled"))
+    d = pd.concat([gs[["view", "Method", "Test", "kind", "n"]], cc[["view", "Method", "Test", "kind", "n"]]])
+    w = d.pivot_table(index=["view", "Method", "Test"], columns="kind", values="n").reset_index().dropna()
+    w["Test"] = pd.Categorical(w["Test"], categories=["Preranked GSEA", "Low-rank CAMERA / CAMERA"])
+    p = (ggplot(w, aes("Shuffled + 1", "Observed + 1", color="Method")) + geom_abline(linetype="dashed", color="#8a8984")
+         + geom_point(size=1.8, alpha=0.8) + facet_wrap("~Test") + scale_x_log10() + scale_y_log10()
+         + scale_color_manual(values={"Partial VAE": METHOD_COLORS.get("Partial VAE", "#2a78d6"),
+                                      "Per-feature regression": "#8a8984"})
+         + labs(x="Reactome sets at FDR < 0.05, shuffled labels (mean of 5, +1)",
+                y="Reactome sets at FDR < 0.05,\nreal labels (+1)", color="") + theme_pub())
+    save(p, "figS_enrich_null", 6.0, 3.0)
 
 
 if __name__ == "__main__":
-    which = sys.argv[1:] or ["data", "sim", "real", "partition", "gsea"]
+    which = sys.argv[1:] or ["data", "sim", "real", "partition", "gsea", "enrich_null"]
     for w in which:
         globals()[f"fig_{w}"]()

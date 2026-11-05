@@ -9,7 +9,8 @@ onto the factors (MOFA-style ARD projection with the fitted precisions). Set tes
 low-rank covariance, plus a permutation p-value from within-sex label permutations of the design (factors and
 loadings fixed). Per-feature regression: CAMERA with residual correlations.
 
-Output: <fit>/camera/camera.tsv (camera_perm<b>.tsv with --perm b) (method, view, library, term, n, delta, z, pval, pval_perm, fdr).
+Output: <fit>/camera/camera.tsv (camera_perm<b>.tsv with --perm b); component: total, or the partial VAE effect through
+one block type (S, O, T, V; factors of that type only). (method, view, library, term, n, delta, z, pval, pval_perm, fdr).
 """
 import argparse
 import os
@@ -61,6 +62,9 @@ L = [W[off[v]:off[v + 1], :len(cols[v])].astype(np.float64) for v in range(d.V)]
 mu = [sd["mu"].numpy()[off[v]:off[v + 1]] for v in range(d.V)]
 psi = [np.exp(sd["log_psi"].numpy()[off[v]:off[v + 1]]).astype(np.float64) for v in range(d.V)]
 alpha = sd["alpha"].numpy()
+# block type (S, O, T, V) of each factor
+btype = {int(b): t for t in "SOTV" for b in sd[f"type_idx_{t}"].tolist()}
+ktype = np.array([btype[int(b)] for b in sd["blk_k"].tolist()])
 F, S = exact_factor_posterior([y.numpy() for y in d.Y], [m.numpy() for m in d.M], L, cols, mu, psi, K)
 print("posterior done", flush=True)
 
@@ -104,11 +108,23 @@ for v in range(d.V):
         sets = membership(genes, gs)
         r1 = camera_lowrank(Lf, beta[cv], Sigma[np.ix_(cv, cv)], sets, beta_perm=bperm[:, cv])
         r1.insert(0, "method", "Partial VAE")
+        r1.insert(1, "component", "total")
         r2 = camera_ols(a, X, c, sets, rows=rows)
         r2.insert(0, "method", "Per-feature regression")
-        for r in (r1, r2):
-            r.insert(1, "view", name)
-            r.insert(2, "library", lib)
+        r2.insert(1, "component", "total")
+        parts = [r1, r2]
+        for t in "SOTV":  # effect through one block type: factors of that type only
+            ct = cv[ktype[cv] == t]
+            if len(ct) == 0:
+                continue
+            j = ktype[cv] == t
+            rt = camera_lowrank(Lf[:, j], beta[ct], Sigma[np.ix_(ct, ct)], sets, beta_perm=bperm[:, ct])
+            rt.insert(0, "method", "Partial VAE")
+            rt.insert(1, "component", t)
+            parts.append(rt)
+        for r in parts:
+            r.insert(2, "view", name)
+            r.insert(3, "library", lib)
             r["fdr"] = multipletests(r["pval"], method="fdr_bh")[1]
             res.append(r)
         print(name, lib, "pVAE", (r1["fdr"] < 0.05).sum(), "OLS", (r2["fdr"] < 0.05).sum(), flush=True)

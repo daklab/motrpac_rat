@@ -96,8 +96,8 @@ class BIDIFACPlus:
         best_sets, best_vals = [], []
         for _ in range(V):
             Gs = cur_G[None] + torch.stack([Xt_grams[j] for j in rem])
-            ev = torch.linalg.eigvalsh(Gs.double()).flip(-1)[:, : self.num_comp].clamp(min=0).sqrt().to(self.dtype)
-            pl = torch.tensor([cur_p + self.p[j] for j in rem], device=self.device, dtype=self.dtype)
+            ev = torch.linalg.eigvalsh(Gs).flip(-1)[:, : self.num_comp].clamp(min=0).sqrt()
+            pl = torch.tensor([cur_p + self.p[j] for j in rem], dtype=Gs.dtype)
             thr = lam * (pl.sqrt() + math.sqrt(self.N))
             val = ((ev - thr[:, None]).clamp(min=0) ** 2).sum(1)
             i = int(val.argmax())
@@ -117,7 +117,9 @@ class BIDIFACPlus:
                 self.R[:, self._cols(self.mods[k])] += self.S[k]
                 self.S[k] = None
             # Xt = R (with module k added back); per-view Gram matrices
-            grams = [self.R[:, c] @ self.R[:, c].T for c in self.colv]
+            # N x N view Grams go to the CPU: the greedy search runs O(V^2) small batched eigendecompositions, which
+            # are latency-bound on the GPU (about 20 times slower there)
+            grams = [g.double() for g in torch.stack([self.R[:, c] @ self.R[:, c].T for c in self.colv]).cpu()]
             views, cur_pen = self._cycle(grams, lam)
             old = self.mods[k]
             if old is not None and old != views:

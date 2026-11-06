@@ -132,3 +132,10 @@ In-sample R^2 is 0.83 in every case. The learned D_v acts as unpenalized view-pr
 
 ### BIDIFAC+ module search speed (2026-11-05)
 The greedy view search (bidifac.cycle) runs, per module and search iteration, V steps of batched eigendecompositions of N x N view-Gram sums (N = 71 animals, about V^2/2 = 2300 per module, 20 modules, about 100 iterations until convergence after annealing). On the GPU these small batched eigensolves are latency-bound (about 90 ms per batch of 34), so one search took 3.3 h. The Grams are now moved to the CPU for the search (about 4 ms per batch); the module updates stay on the GPU. Same result on a synthetic check (identical module set, objective equal to 1e-15 relative).
+
+### Partial VAE training effects: diagnosis (2026-11-05)
+In the effect benchmark the partial VAE is near the bottom (corr with hidden-half OLS: PROT 0.13, PHOSPHO 0.12, RNA 0.14), although it is best at held-out prediction. Diagnostic on PROT split 0 (scripts/diag_effects.py, same fit, different read-outs; 36 animals observed):
+- L B C with B from training (benchmark): 0.092. B is far from its optimum given the encoder: corr(B, OLS of encoder means on X) = 0.52, norm 0.08 of the observed-half OLS effects. With no prior on B, the optimal B given q is that OLS; the encoder, which takes X as input, and B co-adapt, and B stays near its zero start.
+- L (OLS of encoder means on X) C: 0.156; with exact decoder-only posterior means: 0.157; OLS of reconstructions on X: 0.151.
+- Per-feature OLS on the observed half: 0.227; OLS effects projected onto the top 25 PCs of each view: 0.216 (10 PCs: 0.203). A 25-dimensional effect space is not the main limit.
+So about half the gap is the poorly fitted B and the rest is in how the loadings and factors read out the effects.

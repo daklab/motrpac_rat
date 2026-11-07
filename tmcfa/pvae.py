@@ -272,6 +272,17 @@ class PartialVAE(nn.Module):
         return rec + kl + reg, rec, kl
 
     @torch.no_grad()
+    def update_B(self, Ycat, Mcat, X, ridge=1e-6):
+        """Closed-form B given q: B_k = OLS of the encoder means of factor k on X (no prior on B), over the animals with
+        at least one view of k's block observed (for the others the encoder returns the prior X B^T itself)."""
+        mean, _ = self.encode(Ycat, Mcat, X)
+        cnt = torch.zeros(X.shape[0], len(self.p), device=X.device).index_add_(1, self.view_of, Mcat)
+        obs = (torch.einsum("bv,nv->nb", self.memb, (cnt > 0).float()) > 0).float()[:, self.blk_k]  # N x K
+        A = torch.einsum("nk,nd,ne->kde", obs, X, X) + ridge * torch.eye(X.shape[1], device=X.device)
+        rhs = torch.einsum("nk,nd,nk->kd", obs, X, mean)
+        self.B.copy_(torch.linalg.solve(A, rhs))
+
+    @torch.no_grad()
     def update_alpha(self, a0=1e-3, b0=1e-3):
         K = self.alpha.shape[0]
         num = torch.zeros(K + 1, device=self.W.device)
@@ -285,7 +296,12 @@ class PartialVAE(nn.Module):
 
 
 def fit_pvae(data, n_steps=3000, lr=5e-3, view_drop=0.2, elem_drop=0.2, device="cuda", seed=0, verbose=False,
-             ard_every=50, **kw):
+             ard_every=50, b_update="final", **kw):
+    """B is fitted with the other parameters by Adam; it then stays far from its optimum given the encoder (which also
+    takes X as input), and L B is a shrunk, distorted estimate of the training effects. b_update="final" sets B to its
+    closed form given the trained encoder (update_B) after the last step; "grad" keeps the Adam estimate. Setting B
+    in closed form during training instead makes B and the encoder (through its X input) drift together until the
+    factors are explained by X alone."""
     torch.manual_seed(seed)
     d = data.to(device)
     model = PartialVAE(d, **kw).to(device)
@@ -312,6 +328,8 @@ def fit_pvae(data, n_steps=3000, lr=5e-3, view_drop=0.2, elem_drop=0.2, device="
             print(step, loss.item(), rec.item(), kl.item(), flush=True)
     model.history = hist
     model.eval()
+    if b_update == "final":
+        model.update_B(Ycat, Mcat, d.X)
     return PVAEWrapper(model, device)
 
 

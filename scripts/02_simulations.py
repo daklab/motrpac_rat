@@ -21,6 +21,7 @@ from tmcfa.pvae import fit_pvae
 from tmcfa.hvae import fit_hvae
 from tmcfa.mofa import fit_mofa
 from tmcfa.bidifac import BIDIFACPlus
+from tmcfa.bmtf import BMTF
 from tmcfa.select import view_ranks
 from tmcfa.simulate import simulate
 
@@ -32,6 +33,9 @@ ap.add_argument("--out", default="results/simulations.tsv")
 ap.add_argument("--mofa_k", type=int, default=50)
 ap.add_argument("--mofa_gpu", action="store_true")
 ap.add_argument("--bidifac_device", default="cpu")
+ap.add_argument("--bmtf_k", type=int, default=50)
+ap.add_argument("--bmtf_burnin", type=int, default=3000)
+ap.add_argument("--bmtf_samples", type=int, default=1000)
 ap.add_argument("--c_grid", default="0.1,0.25,0.5")
 args = ap.parse_args()
 
@@ -127,6 +131,16 @@ for s in settings:
             bd = BIDIFACPlus(modules=mode, device=args.bidifac_device).fit(dtr)
             record(name, s, seed, bd.block_components(), bd.predict(), bd.effects(dtr, all_coef), time.time() - t0,
                    data, truth, tr, te)
+
+        if not key("BMTF"):
+            # simulated views have no shared features: feature j of every view in an ome is treated as the same
+            # feature, so BMTF's tissue x feature CP structure is misspecified (loadings independent across tissues)
+            t0 = time.time()
+            dtr.feature_ids = [[f"f{j}" for j in range(args.p)] for _ in range(V)]
+            bm = BMTF(K=args.bmtf_k, burnin=args.bmtf_burnin, n_samples=args.bmtf_samples, seed=seed).fit(dtr)
+            record("BMTF", s, seed, None, bm.predict(), bm.effects(all_coef), time.time() - t0, data, truth, tr, te)
+            del bm
+            torch.cuda.empty_cache()
 
         if not key("Covariates only"):
             t0 = time.time()

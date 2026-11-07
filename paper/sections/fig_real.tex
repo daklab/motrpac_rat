@@ -1,17 +1,17 @@
 \begin{figure}[tbp]
 \centering
-\begin{subfigure}[t]{0.52\textwidth}
+\begin{subfigure}[t]{0.42\textwidth}
 \caption{}
 \includegraphics[width=\textwidth]{fig3a_real_heldout.pdf}
 \end{subfigure}
-\begin{subfigure}[t]{0.95\textwidth}
+\begin{subfigure}[t]{0.88\textwidth}
 \caption{}
 \includegraphics[width=\textwidth]{fig3b_real_heldout_ome.pdf}
 \end{subfigure}
-\begin{subfigure}[t]{0.8\textwidth}
+\begin{subfigure}[t]{0.76\textwidth}
 \caption{}
 \includegraphics[width=\textwidth]{fig3c_real_effects.pdf}
 \end{subfigure}
-\caption{\textbf{Benchmarks on MoTrPAC.} (a) Mean over views of the held-out R$^2$; points, five random splits (15\% of observed animal--view pairs held out); bars, mean. (b) Held-out R$^2$ of each view (averaged over splits) by ome, for selected methods. (c) Training effects under structured missingness: for the target ome, the views of half of the animals were hidden, and effects estimated from the remaining data were correlated with per-feature least-squares effects computed on the hidden animals only. Points, two splits; bars, mean. OLS (subsample), per-feature least squares on the observed animals.}
+\caption{\textbf{Benchmarks on MoTrPAC.} (a) Mean over views of the held-out R$^2$; points, five random splits (15\% of observed animal--view pairs held out); bars, mean. MOFA+ and BMTF fall far below the axis; their means are printed. (b) Held-out R$^2$ of each view (averaged over splits) by ome, for selected methods. (c) Training effects under structured missingness: for the target ome, the views of half of the animals were hidden, and effects estimated from the remaining data were correlated with per-feature least-squares effects computed on the hidden animals only. Points, two splits; bars, mean. Regression (observed half), per-feature least squares on the observed animals.}
 \label{fig:real}
 \end{figure}

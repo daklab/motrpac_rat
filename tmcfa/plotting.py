@@ -13,7 +13,12 @@ METHOD_COLORS = {
     "Partial VAE (mean pool)": "#f2b8cf",
     "Hierarchical VAE": "#6250d6",
     "Hierarchical VAE (decoupled)": "#a99ce8",
+    "BIDIFAC+": "#a3302b",
+    "BIDIFAC+ (fixed modules)": "#e3a39a",
+    "MOFA+": "#7a5230",
+    "BMTF": "#2f8f8a",
     "Covariates only": "#8a8984",
+    "Covariates only (gene-level ATAC)": "#b5b4af",
     "OLS (subsample)": "#8a8984",
 }
 METHOD_ORDER = list(METHOD_COLORS)

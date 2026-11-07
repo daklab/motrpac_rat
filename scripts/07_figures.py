@@ -104,39 +104,53 @@ def fig_real():
     if os.path.exists(f):
         h = pd.read_csv(f, sep="\t")
         meths = [m for m in METHOD_ORDER if m in set(h["method"])]
+        h = h[h["method"] != "Covariates only (gene-level ATAC)"]  # scoring reference for BMTF's ATAC views only
         pooled = h.groupby(["method", "split"])["r2"].mean().rename("r2_pooled").reset_index()  # mean over views
         order = pooled.groupby("method")["r2_pooled"].mean().sort_values().index.tolist()
         pooled["method"] = pd.Categorical(pooled["method"], categories=order)
-        a = (ggplot(pooled, aes("method", "r2_pooled", color="method")) + geom_hline(yintercept=0, color="#8a8984", size=0.3)
+        lo = -0.05  # methods below are drawn at the axis edge with their mean printed
+        means = pooled.groupby("method", observed=True)["r2_pooled"].mean().reset_index()
+        off = means[means["r2_pooled"] < lo].copy()
+        off["label"] = [f"mean {v:.0f} (off scale)" for v in off["r2_pooled"]]
+        pooled["r2_plot"] = pooled["r2_pooled"].clip(lower=lo)
+        on = pooled[~pooled["method"].isin(off["method"])]
+        a = (ggplot(on, aes("method", "r2_plot", color="method")) + geom_hline(yintercept=0, color="#8a8984", size=0.3)
              + stat_summary(fun_y=np.mean, geom="bar", fill="none", width=0.6, size=0.5)
              + geom_jitter(width=0.12, height=0, size=1.2)
-             + scale_color_manual(values=METHOD_COLORS, guide=None) + coord_flip()
+             + geom_text(off.assign(r2_plot=lo), aes("method", "r2_plot", label="label"), ha="left", size=6,
+                         color="#52514e", nudge_y=0.003)
+             + scale_x_discrete(limits=order)
+             + scale_color_manual(values=METHOD_COLORS, guide=None) + coord_flip(ylim=(lo, 0.18))
              + labs(x="", y="Held-out view R$^2$ (mean over views)") + theme_pub() + theme(panel_grid_major_y=element_blank(),
                                                                                panel_grid_major_x=element_line(color="#ecebe8", size=0.3)))
-        save(a, "fig3a_real_heldout", 3.6, 2.6)
-        main = ["tMCFA", "FA per view", "Convex", "Partial VAE", "Hierarchical VAE (decoupled)", "Covariates only"]
-        meths = [m for m in meths if m in main]
+        save(a, "fig3a_real_heldout", 3.6, 2.9)
+        main = ["tMCFA", "FA per view", "Convex", "Partial VAE", "BIDIFAC+", "MOFA+", "BMTF", "Covariates only"]
+        meths = [m for m in METHOD_ORDER if m in main and m in set(h["method"])]
         pv = h[h["method"].isin(meths)].groupby(["method", "ome", "view"])["r2"].mean().reset_index()
         pv["Ome"] = ome_cat(pv["ome"])
         pv["method"] = pd.Categorical(pv["method"], categories=meths)
         b = (ggplot(pv, aes("Ome", "r2", color="method")) + geom_hline(yintercept=0, color="#8a8984", size=0.3)
-             + geom_boxplot(outlier_size=0.5, size=0.35, width=0.75, position=position_dodge(width=0.85))
+             + geom_boxplot(outlier_size=0.4, size=0.3, width=0.8, position=position_dodge(width=0.88))
              + scale_color_manual(values=METHOD_COLORS, name="") + coord_cartesian(ylim=(-0.6, 0.8))
              + labs(x="", y="Held-out view R$^2$ (per view)") + theme_pub())
-        save(b, "fig3b_real_heldout_ome", 7.0, 2.5)
+        save(b, "fig3b_real_heldout_ome", 7.0, 2.6)
     f = f"{R}/real_effects_sel.tsv"
     if os.path.exists(f):
         e = pd.read_csv(f, sep="\t")
         meths = [m for m in METHOD_ORDER if m in set(e["method"])]
+        meths = [m for m in meths if m != "OLS (subsample)"] + ["OLS (subsample)"]
         g = e.groupby(["method", "target", "split"])["corr"].mean().reset_index()
         g["method"] = pd.Categorical(g["method"], categories=meths)
         g["Ome"] = ome_cat(g["target"])
         c = (ggplot(g, aes("method", "corr", color="method")) + stat_summary(fun_y=np.mean, geom="bar", fill="none", width=0.6, size=0.5)
              + geom_jitter(width=0.12, height=0, size=1.0) + facet_wrap("~Ome", nrow=1)
              + scale_color_manual(values=METHOD_COLORS, guide=None)
-             + labs(x="", y="Correlation with held-out\nanimals' effects") + theme_pub()
-             + theme(axis_text_x=element_text(angle=45, hjust=1)))
-        save(c, "fig3c_real_effects", 7.0, 2.6)
+             + labs(x="", y="Correlation with effects estimated from the hidden animals") + theme_pub()
+             + scale_x_discrete(limits=meths[::-1],
+                                labels=lambda l: ["Regression (observed half)" if x == "OLS (subsample)" else x for x in l])
+             + coord_flip() + theme(panel_grid_major_y=element_blank(),
+                                    panel_grid_major_x=element_line(color="#ecebe8", size=0.3)))
+        save(c, "fig3c_real_effects", 7.0, 2.9)
 
 
 # ------------------------------------------------------------------ Fig 4: variance and effect partition

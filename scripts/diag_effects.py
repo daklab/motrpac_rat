@@ -27,6 +27,8 @@ ap.add_argument("--split", type=int, default=0)
 ap.add_argument("--root", default="data/processed_sel")
 ap.add_argument("--steps", type=int, default=3000)
 ap.add_argument("--out", default="results/diag_effects")
+ap.add_argument("--b_update", default="final")
+ap.add_argument("--b_prior", type=float, default=0.0)
 args = ap.parse_args()
 os.makedirs(args.out, exist_ok=True)
 
@@ -46,7 +48,8 @@ hmask = [m * hide[:, None].float() for m in d.M]
 ref = [e @ C for e in ols_effects([y * m for y, m in zip(d.Y, hmask)], hmask, d.X)]
 X = d.X.numpy().astype(float)
 
-m = fit_pvae(dsub, n_steps=args.steps, k_shared=10, k_ome=5, k_tissue=5, k_view=5, pool="ppca", ppca_iters=None)
+m = fit_pvae(dsub, n_steps=args.steps, k_shared=10, k_ome=5, k_tissue=5, k_view=5, pool="ppca", ppca_iters=None,
+             b_update=args.b_update, b_prior=args.b_prior)
 mod = m.model
 fenc, _ = m.posterior(dsub)
 fenc = fenc.cpu().double().numpy()
@@ -90,7 +93,8 @@ for k, e in est.items():
                         corr_ols_obs=np.corrcoef(a, ols_obs[v].ravel())[0, 1],
                         scale=np.linalg.norm(a) / np.linalg.norm(ols_obs[v].ravel())))
 res = pd.DataFrame(res)
-res.to_csv(f"{args.out}/{args.target}_{args.split}.tsv", sep="\t", index=False)
+print("alpha range", mod.alpha.min().item(), mod.alpha.max().item(), "|L|^2", sum((l ** 2).sum() for l in L))
+res.to_csv(f"{args.out}/{args.target}_{args.split}_{args.b_update}_b{args.b_prior}.tsv", sep="\t", index=False)
 print(res.groupby("estimator")[["corr", "corr_ols_obs", "scale"]].mean().round(3))
 # factor-level: how much of the encoder means does X explain, vs the exact posterior
 r2 = lambda F: 1 - ((F - X @ np.linalg.lstsq(X, F, rcond=None)[0]) ** 2).sum(0) / ((F - F.mean(0)) ** 2).sum(0)

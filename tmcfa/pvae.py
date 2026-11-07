@@ -24,8 +24,9 @@ from .blocks import BlockStructure
 class PartialVAE(nn.Module):
     def __init__(self, data, k_shared=10, k_ome=5, k_tissue=5, k_view=3, d_emb=16, hidden=64, block_emb=8,
                  ard=True, decoder="linear", dec_hidden=64, pool="mean", n_heads=4,
-                 ppca_lambda=1.0, frame_gamma=0.01, ppca_dim=16, ppca_iters=None):
+                 ppca_lambda=1.0, frame_gamma=0.01, ppca_dim=16, ppca_iters=None, b_prior=0.0):
         super().__init__()
+        self.b_prior = b_prior  # precision of a N(0, 1 / b_prior) prior on B (non-intercept columns); 0 = flat
         self.bs = bs = BlockStructure(data.ome, data.tissue, k_shared, k_ome, k_tissue, k_view)
         self.p = data.p
         V, P, d = data.V, sum(data.p), data.X.shape[1]
@@ -268,17 +269,21 @@ class PartialVAE(nn.Module):
             rec = rec + 0.5 * (Mcat * ((Ycat - yh) ** 2 * torch.exp(-lp) + lp + math.log(2 * math.pi))).sum()
         rec = rec / n_samples
         reg = 0.5 * sum((L_ ** 2 * self.alpha[getattr(self, f"cols{v}")][None, :]).sum() for v, L_ in enumerate(self.L))
+        reg = reg + 0.5 * self.b_prior * (self.B[:, 1:] ** 2).sum()
         reg = reg + self.frame_penalty()
         return rec + kl + reg, rec, kl
 
     @torch.no_grad()
     def update_B(self, Ycat, Mcat, X, ridge=1e-6):
-        """Closed-form B given q: B_k = OLS of the encoder means of factor k on X (no prior on B), over the animals with
-        at least one view of k's block observed (for the others the encoder returns the prior X B^T itself)."""
+        """Closed-form B given q: B_k = regression of the encoder means of factor k on X (ridge b_prior on the
+        non-intercept columns), over the animals with at least one view of k's block observed (for the others the
+        encoder returns the prior X B^T itself)."""
         mean, _ = self.encode(Ycat, Mcat, X)
         cnt = torch.zeros(X.shape[0], len(self.p), device=X.device).index_add_(1, self.view_of, Mcat)
         obs = (torch.einsum("bv,nv->nb", self.memb, (cnt > 0).float()) > 0).float()[:, self.blk_k]  # N x K
-        A = torch.einsum("nk,nd,ne->kde", obs, X, X) + ridge * torch.eye(X.shape[1], device=X.device)
+        pen = torch.full((X.shape[1],), self.b_prior + ridge, device=X.device)
+        pen[0] = ridge
+        A = torch.einsum("nk,nd,ne->kde", obs, X, X) + torch.diag(pen)
         rhs = torch.einsum("nk,nd,nk->kd", obs, X, mean)
         self.B.copy_(torch.linalg.solve(A, rhs))
 
@@ -296,17 +301,20 @@ class PartialVAE(nn.Module):
 
 
 def fit_pvae(data, n_steps=3000, lr=5e-3, view_drop=0.2, elem_drop=0.2, device="cuda", seed=0, verbose=False,
-             ard_every=50, b_update="final", **kw):
+             ard_every=50, b_update="final", b_every=10, **kw):
     """B is fitted with the other parameters by Adam; it then stays far from its optimum given the encoder (which also
     takes X as input), and L B is a shrunk, distorted estimate of the training effects. b_update="final" sets B to its
-    closed form given the trained encoder (update_B) after the last step; "grad" keeps the Adam estimate. Setting B
-    in closed form during training instead makes B and the encoder (through its X input) drift together until the
-    factors are explained by X alone."""
+    closed form given the trained encoder (update_B) after the last step; "grad" keeps the Adam estimate; "iter" sets
+    B in closed form every b_every steps (B not trained by Adam). With a flat prior on B (b_prior = 0), "iter" drifts
+    until the factors are explained by X alone: the scale of the group effect L B moves into the unpenalized B while
+    the ARD prior shrinks L."""
     torch.manual_seed(seed)
     d = data.to(device)
     model = PartialVAE(d, **kw).to(device)
     # initialize B to zero, loadings small; optimizer
-    opt = torch.optim.Adam(model.parameters(), lr=lr)
+    if b_update == "iter":
+        model.B.requires_grad_(False)
+    opt = torch.optim.Adam([p_ for p_ in model.parameters() if p_.requires_grad], lr=lr)
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, n_steps)
     Ycat, Mcat = d.concat()
     view_of = model.view_of
@@ -323,12 +331,14 @@ def fit_pvae(data, n_steps=3000, lr=5e-3, view_drop=0.2, elem_drop=0.2, device="
         sched.step()
         if model.ard and step > 0 and step % ard_every == 0:
             model.update_alpha()
+        if b_update == "iter" and step % b_every == b_every - 1:
+            model.update_B(Ycat, Mcat, d.X)
         hist.append(loss.item())
         if verbose and step % 200 == 0:
             print(step, loss.item(), rec.item(), kl.item(), flush=True)
     model.history = hist
     model.eval()
-    if b_update == "final":
+    if b_update in ("final", "iter"):
         model.update_B(Ycat, Mcat, d.X)
     return PVAEWrapper(model, device)
 

@@ -92,7 +92,7 @@ class PartialVAE(nn.Module):
         for v in range(V):
             self.register_buffer(f"cols{v}", bs.cols[v])
             self.register_buffer(f"vblk{v}", torch.tensor([self.block_names.index(bb[0]) for bb in bs.view_blocks[v]], dtype=torch.long))
-        if pool == "ppca":
+        if pool in ("ppca", "mean"):
             self._setup_chunks(data.p)
 
     def _setup_chunks(self, p, chunk=65536):
@@ -189,17 +189,14 @@ class PartialVAE(nn.Module):
         nb = torch.einsum("bv,nv->nb", self.memb, vobs)
         if self.pool == "ppca":
             cb = self._ppca_pool(Ycat, Mcat, rho)
+        elif self.pool == "mean":
+            cb = self._mean_pool(Ycat, Mcat, cnt, nb)
         else:
             s = torch.cat([Ycat[:, :, None], self.emb[None].expand(N, -1, -1)], -1)
             hs = self.h(s) * Mcat[:, :, None]  # (N, P, H)
             H = hs.shape[-1]
         if self.pool == "attention":
             cv, cb = self._attention_pool(hs, Mcat, vobs)
-        elif self.pool == "mean":
-            sums = torch.zeros(N, V, H, device=Ycat.device).index_add_(1, self.view_of, hs)
-            cv = sums / cnt.clamp(min=1)[:, :, None]
-            cb = torch.einsum("bv,nvh->nbh", self.memb, cv)  # (N, nblocks, H)
-            cb = cb / nb.clamp(min=1)[:, :, None]
         nbs = torch.log1p(nb)[:, :, None]
         nblk = len(self.block_names)
         inp = torch.cat([cb, nbs, X[:, None, :].expand(-1, nblk, -1), self.block_emb[None].expand(N, -1, -1)], -1)
@@ -216,6 +213,23 @@ class PartialVAE(nn.Module):
         mean = blk_obs * mean + (1 - blk_obs) * prior
         logv = blk_obs * logv
         return mean, logv
+
+    def _mean_pool(self, Ycat, Mcat, cnt, nb):
+        """Average of h([y, e]) over observed elements of each view, then over the views of each block. Summed over
+        view/feature chunks with recomputation in the backward pass, so the (N, P, H) embeddings are never stored."""
+        N, V = Ycat.shape[0], len(self.p)
+
+        def chunk_sum(yc, mc, ec):
+            s_ = torch.cat([yc[:, :, None], ec[None].expand(yc.shape[0], -1, -1)], -1)
+            return (self.h(s_) * mc[:, :, None]).sum(1)
+
+        sums = [0.0] * V
+        for v, s_, e_ in self.chunks:
+            sums[v] = sums[v] + torch.utils.checkpoint.checkpoint(chunk_sum, Ycat[:, s_:e_], Mcat[:, s_:e_],
+                                                                  self.emb[s_:e_], use_reentrant=False)
+        cv = torch.stack(sums, 1) / cnt.clamp(min=1)[:, :, None]  # (N, V, H)
+        cb = torch.einsum("bv,nvh->nbh", self.memb, cv)
+        return cb / nb.clamp(min=1)[:, :, None]
 
     def _attention_pool(self, hs, Mcat, vobs):
         """Multi-head attention pooling: over observed elements within each view (learned per-head query),

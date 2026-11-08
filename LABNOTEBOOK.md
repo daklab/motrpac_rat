@@ -149,3 +149,6 @@ Main fit refit with closed-form B after training (2026-11-07). Training is uncha
 
 ### 2026-11-07: simulations with closed-form B
 Reran the partial VAE simulation rows with B set in closed form after training. Changes are within replicate noise (held-out R² 0.725 vs 0.735 at noise 0.5; effect corr 0.876 vs 0.872; noise 2 effects 0.759 vs 0.735). Block errors unchanged. Note: the partial VAE has lower per-block errors than tMCFA (shared 0.11 vs 0.22 at noise 0.5) but higher total-signal error (0.18 vs 0.07); tMCFA's block errors partly cancel. Fig 2 regenerated with BIDIFAC+ (held-out 0.53/0.40/0.18), fixed modules (0.50/0.38/0.17) and MOFA+ (0.38/0.35/0.20); neither recovers ome/tissue/view blocks (error ≈ 1). Simulation paragraph updated accordingly (it previously said tMCFA recovered each block best, which panel c contradicts).
+
+### 2026-11-07: BMTF in simulations
+Added BMTF to 02_simulations.py (3000 burn-in + 1000 samples, K = 50, ~22 min per fit). Simulated views have no matched features, so feature j of each view in an ome is treated as the same feature (CP structure misspecified, loadings independent across tissues). Held-out R² 0.40 / 0.34 / 0.18 (noise 0.5 / 1 / 2), nonlinear 0.29, about MOFA+ and covariates-only; effect corr 0.77 / 0.76 / 0.71, nonlinear 0.73, lowest of the joint models at noise 0.5. No block components (not in Fig 2c).

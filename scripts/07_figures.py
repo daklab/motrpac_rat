@@ -8,8 +8,10 @@ import pandas as pd
 from plotnine import *
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-from tmcfa.plotting import (BLOCK_COLORS, BLOCK_NAMES, DIVERGING, METHOD_COLORS, METHOD_ORDER, OME_LABELS, OME_ORDER,
-                            theme_pub)
+from tmcfa.plotting import (BLOCK_COLORS, BLOCK_NAMES, DIVERGING, OME_LABELS, OME_ORDER, PAPER_COLORS, PAPER_ORDER,
+                            paper_methods, theme_pub)
+
+METHOD_COLORS, METHOD_ORDER = PAPER_COLORS, PAPER_ORDER
 
 warnings.filterwarnings("ignore")
 FIG = "paper/figures"
@@ -66,7 +68,7 @@ def fig_sim():
     f = f"{R}/simulations.tsv"
     if not os.path.exists(f):
         return
-    s = pd.read_csv(f, sep="\t")
+    s = paper_methods(pd.read_csv(f, sep="\t"))
     s["setting"] = np.where(s["nonlinear"] > 0, "nonlinear", "noise " + s["noise"].astype(str))
     order = ["noise 0.5", "noise 1.0", "noise 2.0", "nonlinear"]
     s["setting"] = pd.Categorical(s["setting"], categories=order)
@@ -102,9 +104,7 @@ def fig_sim():
 def fig_real():
     f = f"{R}/real_heldout_sel.tsv"
     if os.path.exists(f):
-        h = pd.read_csv(f, sep="\t")
-        meths = [m for m in METHOD_ORDER if m in set(h["method"])]
-        h = h[h["method"] != "Covariates only (gene-level ATAC)"]  # scoring reference for BMTF's ATAC views only
+        h = paper_methods(pd.read_csv(f, sep="\t"))  # drops the gene-level ATAC scoring reference for BMTF
         pooled = h.groupby(["method", "split"])["r2"].mean().rename("r2_pooled").reset_index()  # mean over views
         order = pooled.groupby("method")["r2_pooled"].mean().sort_values().index.tolist()
         pooled["method"] = pd.Categorical(pooled["method"], categories=order)
@@ -124,8 +124,7 @@ def fig_real():
              + labs(x="", y="Held-out view R$^2$ (mean over views)") + theme_pub() + theme(panel_grid_major_y=element_blank(),
                                                                                panel_grid_major_x=element_line(color="#ecebe8", size=0.3)))
         save(a, "fig3a_real_heldout", 3.6, 2.9)
-        main = ["tMCFA", "FA per view", "Convex", "Partial VAE", "BIDIFAC+", "MOFA+", "BMTF", "Covariates only"]
-        meths = [m for m in METHOD_ORDER if m in main and m in set(h["method"])]
+        meths = [m for m in METHOD_ORDER if m in set(h["method"])]
         pv = h[h["method"].isin(meths)].groupby(["method", "ome", "view"])["r2"].mean().reset_index()
         pv["Ome"] = ome_cat(pv["ome"])
         pv["method"] = pd.Categorical(pv["method"], categories=meths)
@@ -136,9 +135,8 @@ def fig_real():
         save(b, "fig3b_real_heldout_ome", 7.0, 2.6)
     f = f"{R}/real_effects_sel.tsv"
     if os.path.exists(f):
-        e = pd.read_csv(f, sep="\t")
+        e = paper_methods(pd.read_csv(f, sep="\t"))
         meths = [m for m in METHOD_ORDER if m in set(e["method"])]
-        meths = [m for m in meths if m != "OLS (subsample)"] + ["OLS (subsample)"]
         g = e.groupby(["method", "target", "split"])["corr"].mean().reset_index()
         g["method"] = pd.Categorical(g["method"], categories=meths)
         g["Ome"] = ome_cat(g["target"])
@@ -147,7 +145,7 @@ def fig_real():
              + scale_color_manual(values=METHOD_COLORS, guide=None)
              + labs(x="", y="Correlation with effects estimated from the hidden animals") + theme_pub()
              + scale_x_discrete(limits=meths[::-1],
-                                labels=lambda l: ["Regression (observed half)" if x == "OLS (subsample)" else x for x in l])
+                                )
              + coord_flip() + theme(panel_grid_major_y=element_blank(),
                                     panel_grid_major_x=element_line(color="#ecebe8", size=0.3)))
         save(c, "fig3c_real_effects", 7.0, 2.9)
@@ -299,11 +297,12 @@ def fig_gsea():
     sub = cnt[cnt["library"] == "Reactome_2022"].copy()
     sub["Ome"] = ome_cat(sub["ome"]).remove_unused_categories()
     sub["Tissue"] = tissue_cat(sub["tissue"])
-    sub["Method"] = pd.Categorical(sub["method"], categories=["Partial VAE", "Per-feature regression"])
+    sub["Method"] = pd.Categorical(sub["method"].replace({"Partial VAE": "TOPAZ"}),
+                                   categories=["TOPAZ", "Per-feature regression"])
     p = (ggplot(sub, aes("Tissue", "n + 1", color="Method", shape="kind"))
          + geom_point(size=2, alpha=0.85, position=position_dodge(width=0.5))
          + facet_grid("~Ome", scales="free_x", space="free_x") + scale_y_log10()
-         + scale_color_manual(values={"Partial VAE": METHOD_COLORS.get("Partial VAE", "#2a78d6"),
+         + scale_color_manual(values={"TOPAZ": METHOD_COLORS["TOPAZ"],
                                       "Per-feature regression": "#8a8984"})
          + scale_shape_manual(values={"Observed": "o", "Shuffled labels (mean of 5)": "x"})
          + labs(x="", y="Reactome sets at\nFDR < 0.05 (+1)", color="", shape="") + theme_pub()
@@ -317,7 +316,7 @@ def fig_enrich_null():
     fc = f"{R}/{FIT}/camera/sig_counts.tsv"
     if not all(os.path.exists(f) for f in (fg, fn, fc)):
         return
-    lab = {"total": "Partial VAE", "ols": "Per-feature regression"}
+    lab = {"total": "TOPAZ", "ols": "Per-feature regression"}
     g = pd.read_csv(fg, sep="\t", usecols=["view", "ranking", "library", "fdr"])
     g = g[g["ranking"].isin(lab) & (g["library"] == "Reactome_2022")]
     o = g.assign(n=g["fdr"] < 0.05).groupby(["view", "ranking"])["n"].sum().reset_index().assign(kind="Observed")
@@ -327,14 +326,14 @@ def fig_enrich_null():
           .mean().reset_index().assign(kind="Shuffled"))
     gs = pd.concat([o, nu]).assign(Method=lambda x: x["ranking"].map(lab), Test="Preranked GSEA")
     cc = pd.read_csv(fc, sep="\t")
-    cc = cc[cc["library"] == "Reactome_2022"].assign(Method=lambda x: x["method"], Test="Low-rank CAMERA / CAMERA",
+    cc = cc[cc["library"] == "Reactome_2022"].assign(Method=lambda x: x["method"].replace({"Partial VAE": "TOPAZ"}), Test="Low-rank CAMERA / CAMERA",
                                                      kind=lambda x: np.where(x["kind"] == "Observed", "Observed", "Shuffled"))
     d = pd.concat([gs[["view", "Method", "Test", "kind", "n"]], cc[["view", "Method", "Test", "kind", "n"]]])
     w = d.pivot_table(index=["view", "Method", "Test"], columns="kind", values="n").reset_index().dropna()
     w["Test"] = pd.Categorical(w["Test"], categories=["Preranked GSEA", "Low-rank CAMERA / CAMERA"])
     p = (ggplot(w, aes("Shuffled + 1", "Observed + 1", color="Method")) + geom_abline(linetype="dashed", color="#8a8984")
          + geom_point(size=1.8, alpha=0.8) + facet_wrap("~Test") + scale_x_log10() + scale_y_log10()
-         + scale_color_manual(values={"Partial VAE": METHOD_COLORS.get("Partial VAE", "#2a78d6"),
+         + scale_color_manual(values={"TOPAZ": METHOD_COLORS["TOPAZ"],
                                       "Per-feature regression": "#8a8984"})
          + labs(x="Reactome sets at FDR < 0.05, shuffled labels (mean of 5, +1)",
                 y="Reactome sets at FDR < 0.05,\nreal labels (+1)", color="") + theme_pub())

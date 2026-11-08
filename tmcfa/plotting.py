@@ -22,6 +22,38 @@ METHOD_COLORS = {
     "OLS (subsample)": "#8a8984",
 }
 METHOD_ORDER = list(METHOD_COLORS)
+# paper labels: internal method name -> displayed name (methods not listed are not shown in the paper figures)
+PAPER_NAMES = {
+    "Partial VAE": "TOPAZ",
+    "tMCFA": "TOPAZ-EM",
+    "FA per view": "Per-view FA",
+    "BIDIFAC+": "BIDIFAC+",
+    "MOFA+": "MOFA+",
+    "BMTF": "BMTF",
+    "Covariates only": "Covariates only",
+    "OLS (subsample)": "Regression (observed half)",
+}
+PAPER_COLORS = {
+    "TOPAZ": "#2a78d6",
+    "TOPAZ-EM": "#8fb8ea",
+    "Per-view FA": "#eda100",
+    "BIDIFAC+": "#a3302b",
+    "MOFA+": "#7a5230",
+    "BMTF": "#2f8f8a",
+    "Covariates only": "#8a8984",
+    "Regression (observed half)": "#8a8984",
+    "TOPAZ (no dropout)": "#6250d6",
+    "TOPAZ (mean pooling)": "#a99ce8",
+}
+PAPER_ORDER = list(PAPER_COLORS)
+
+
+def paper_methods(df, col="method", extra=None):
+    """Keep the methods shown in the paper and rename them (extra: additional internal -> display names)."""
+    names = {**PAPER_NAMES, **(extra or {})}
+    out = df[df[col].isin(names)].copy()
+    out[col] = out[col].map(names)
+    return out
 BLOCK_COLORS = {"Shared": "#2a78d6", "Ome": "#eb6834", "Tissue": "#1baf7a", "View": "#eda100", "Residual": "#d9d8d4"}
 BLOCK_NAMES = {"S": "Shared", "O": "Ome", "T": "Tissue", "V": "View"}
 DIVERGING = ("#2a78d6", "#f0efec", "#e34948")  # low, mid, high

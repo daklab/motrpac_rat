@@ -28,30 +28,16 @@ $d$ & solver & time (s) & memory (GB) & rel. error \\
 \begin{table}[h]
 \centering
 \small
-\caption{\textbf{Diagnosing the hierarchical model} (one held-out split, mean per-view R$^2$). ``Factor share'', median over views of $\mathrm{tr}(\Lambda^v\Lambda^{v\top}) / (\mathrm{tr}(\Lambda^v\Lambda^{v\top}) + \mathrm{tr}\, D^v)$; ``active'', factors with ARD precision below $10^3$ (of 475). Dropout: views and elements removed from the encoder input with probability 0.2; ``u from f'' reconstructs dropped views through $q(u \mid f)$ alone, ``u full'' lets $q(u \mid f, y)$ use all observed data. In-sample R$^2$ was 0.77--0.83 for all hierarchical variants.}
-\label{tab:hvae}
-\begin{tabular}{llrrr}
+\caption{\textbf{Ablations on MoTrPAC held-out views.} Mean over views of the held-out R$^2$, mean $\pm$ s.d. over five splits, and held-out R$^2$ for RNA and immunoassay views (means over views and splits). Decoupled E-step, posterior of each latent block computed from its diagonal block of the exact posterior precision.}
+\label{tab:ablation}
+\begin{tabular}{lrrr}
 \toprule
-$q(f)$ & variant & factor share & active & held-out R$^2$ \\
+method & mean R$^2$ & RNA & immunoassay \\
 \midrule
-exact & -- & 0.015 & 109 & 0.033 \\
-exact & ARD from step 1500 & 0.15 & 306 & $-0.42$ \\
-exact & no ARD & 0.34 & 475 & $-0.61$ \\
-exact & $D^v \sim$ IG(2, 0.05) & 0.14 & 210 & $-0.16$ \\
-exact & $D^v = 0.1$ & 0.96 & 353 & $-1.00$ \\
-exact & $D^v = 0.01$ & 0.99 & 410 & $-1.86$ \\
-exact & dropout, u from f & 0.86 & 383 & $-5.40$ \\
-block mean-field & -- & 0.047 & 84 & 0.014 \\
-decoupled blocks & -- & 0.011 & 29 & 0.138 \\
-decoupled + residual network & -- & 0.015 & 32 & 0.143 \\
-decoupled + residual network & dropout, u full & 0.006 & 19 & 0.142 \\
-PPCA encoder & -- & 0.002 & 6 & 0.140 \\
-PPCA encoder & dropout, u full & 0.002 & 7 & 0.157 \\
-PPCA encoder & dropout, u from f & 0.69 & 324 & $-1.21$ \\
-\midrule
-\multicolumn{2}{l}{partial VAE (reference)} & & & 0.155 \\
-\multicolumn{2}{l}{partial VAE without dropout} & & & 0.079 \\
-\multicolumn{2}{l}{tMCFA, exact / mean-field / decoupled E-step} & & & 0.135 / 0.136 / 0.122 \\
+TOPAZ & 0.147 $\pm$ 0.008 & 0.107 & 0.085 \\
+TOPAZ-EM & 0.113 $\pm$ 0.031 & 0.081 & $-$0.201 \\
+TOPAZ-EM, decoupled E-step & 0.130 $\pm$ 0.010 & 0.091 & $-$0.030 \\
+Per-view FA & 0.139 $\pm$ 0.016 & 0.096 & $-$0.021 \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -61,6 +47,6 @@ PPCA encoder & dropout, u from f & 0.69 & 324 & $-1.21$ \\
 \begin{figure}[h]
 \centering
 \includegraphics[width=0.85\textwidth]{figS_enrich_null.pdf}
-\caption{\textbf{Calibration of gene set tests.} Reactome sets at FDR $< 0.05$ per RNA, protein and phospho view with real training-group labels against the mean over five refits with labels shuffled within sex. Left, preranked GSEA (gene permutation) of the partial VAE effect and of the per-feature regression effect. Right, low-rank CAMERA for the partial VAE and CAMERA for per-feature regression. Dashed line, equality.}
+\caption{\textbf{Calibration of gene set tests.} Reactome sets at FDR $< 0.05$ per RNA, protein and phospho view with real training-group labels against the mean over five refits with labels shuffled within sex. Left, preranked GSEA (gene permutation) of the TOPAZ effect and of the per-feature regression effect. Right, low-rank CAMERA for TOPAZ and CAMERA for per-feature regression. Dashed line, equality.}
 \label{fig:enrichnull}
 \end{figure}

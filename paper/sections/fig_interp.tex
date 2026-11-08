@@ -8,7 +8,7 @@
 \caption{}
 \includegraphics[width=\textwidth]{fig4b_effect_partition.pdf}
 \end{subfigure}
-\caption{\textbf{Partition of variance and training effects (partial VAE, all animals).} (a) Fraction of each view's variance explained through shared, ome, tissue and view-private factors; the remainder is residual. (b) Fraction of the sum of squared 8-week training effects (both sexes) through each block type. Asterisks, views whose total training effect exceeds all but 5\% of 20 refits with training-group labels permuted within sex ($P < 0.05$).}
+\caption{\textbf{Partition of variance and training effects (TOPAZ, all animals).} (a) Fraction of each view's variance explained through shared, ome, tissue and view-specific factors; the remainder is residual. (b) Fraction of the sum of squared 8-week training effects (both sexes) through each block type. Asterisks, views whose total training effect exceeds all but 5\% of 20 refits with training-group labels permuted within sex ($P < 0.05$).}
 \label{fig:partition}
 \end{figure}
 
@@ -26,13 +26,13 @@
 \caption{}
 \includegraphics[width=\textwidth]{fig5c_camera_counts.pdf}
 \end{subfigure}
-\caption{\textbf{Gene set tests of 8-week training effects.} (a, b) Low-rank CAMERA $z$ for Hallmark sets in RNA (a; sets at FDR $< 0.05$ in at least four tissues) and protein (b; at least three tissues); positive, genes of the set increase with training more than other genes; dots, FDR $< 0.05$. (c) Reactome sets at FDR $< 0.05$ per view for the partial VAE (low-rank CAMERA) and per-feature regression (CAMERA), with real labels (circles) and averaged over five refits on within-sex shuffled labels (crosses).}
+\caption{\textbf{Gene set tests of 8-week training effects.} (a, b) Low-rank CAMERA $z$ for Hallmark sets in RNA (a; sets at FDR $< 0.05$ in at least four tissues) and protein (b; at least three tissues); positive, genes of the set increase with training more than other genes; dots, FDR $< 0.05$. (c) Reactome sets at FDR $< 0.05$ per view for TOPAZ (low-rank CAMERA) and per-feature regression (CAMERA), with real labels (circles) and averaged over five refits on within-sex shuffled labels (crosses).}
 \label{fig:enrich}
 \end{figure}
 
 \begin{figure}[tbp]
 \centering
 \includegraphics[width=\textwidth]{fig6_camera_components.pdf}
-\caption{\textbf{Gene set tests of the RNA training effect through shared, tissue and view-private factors} (low-rank CAMERA $z$, Hallmark sets at FDR $< 0.05$ in at least 12 view--component pairs; dots, FDR $< 0.05$). The ome block has no RNA-specific contribution to training effects (Figure~\ref{fig:partition}b) and is omitted.}
+\caption{\textbf{Gene set tests of the RNA training effect through shared, tissue and view-specific factors} (low-rank CAMERA $z$, Hallmark sets at FDR $< 0.05$ in at least 12 view--component pairs; dots, FDR $< 0.05$). The ome block has no RNA-specific contribution to training effects (Figure~\ref{fig:partition}b) and is omitted.}
 \label{fig:components}
 \end{figure}

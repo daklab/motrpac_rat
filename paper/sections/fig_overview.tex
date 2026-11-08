@@ -10,6 +10,6 @@
 \centering
 \includegraphics[width=\textwidth]{fig1_data.pdf}
 \end{subfigure}
-\caption{\textbf{tMCFA model and the MoTrPAC data.} (a) Each (ome, tissue) pair is a view; dashed views are not measured. Data of animal $n$ in view $v$ depend on shared factors $z_n$ (all views), ome-private factors $x^m_n$ (all tissues of ome $m$, orange row), tissue-private factors $x^t_n$ (all omes of tissue $t$, green column) and view-private factors $x^v_n$. Factor priors depend on covariates $\chi_n$ through $B$, so training effects on view $v$ are $\Lambda^v B_{(v)}$ and decompose into the four block types. (b) Views analysed. Color, number of features (log$_{10}$); text, number of animals with data.}
+\caption{\textbf{The TOPAZ model and the MoTrPAC data.} (a) Each (ome, tissue) pair is a view; dashed views are not measured. Data of animal $n$ in view $v$ depend on shared factors $z_n$ (all views), ome factors $x^m_n$ (all tissues of ome $m$, orange row), tissue factors $x^t_n$ (all omes of tissue $t$, green column) and view-specific factors $x^v_n$. Factor priors depend on covariates $\chi_n$ through $B$, so training effects on view $v$ are $\Lambda^v B_{(v)}$ and decompose into the four block types. (b) Views analysed. Color, number of features (log$_{10}$); text, number of animals with data.}
 \label{fig:overview}
 \end{figure}

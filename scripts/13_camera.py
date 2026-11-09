@@ -39,10 +39,14 @@ ap.add_argument("--n_perm", type=int, default=2000)
 ap.add_argument("--omes", default="TRNSCRPT,PROT,PHOSPHO")
 ap.add_argument("--perm", type=int, default=-1, help="evaluate a refit on permuted labels (12_gsea_null.py --save_model)")
 ap.add_argument("--libs", default="MSigDB_Hallmark_2020,Reactome_2022,KEGG_2021_Human")
+ap.add_argument("--contrast", default="avg", help="avg (8 weeks, mean of sexes), female_8w or male_8w")
+ap.add_argument("--no_components", action="store_true", help="total effect only")
 args = ap.parse_args()
 OUT = f"{args.fit}/camera"
 model_f = f"{args.fit}/model.safetensors" if args.perm < 0 else f"{args.fit}/gsea_null/model_perm{args.perm}.safetensors"
 out_f = f"{OUT}/camera.tsv" if args.perm < 0 else f"{OUT}/camera_perm{args.perm}.tsv"
+if args.contrast != "avg":
+    out_f = out_f.replace(".tsv", f"_{args.contrast}.tsv")
 os.makedirs(OUT, exist_ok=True)
 
 d = load_processed(args.root)
@@ -69,7 +73,7 @@ F, S = exact_factor_posterior([y.numpy() for y in d.Y], [m.numpy() for m in d.M]
 print("posterior done", flush=True)
 
 C, cnames = contrast_matrix(d.covariate_names)
-c = C[:, [cnames.index("female_8w"), cnames.index("male_8w")]].mean(1)
+c = C[:, [cnames.index("female_8w"), cnames.index("male_8w")]].mean(1) if args.contrast == "avg" else C[:, cnames.index(args.contrast)]
 X = d.X.numpy().astype(np.float64)
 beta, Sigma = two_stage_effect(F, X, c)
 rng = np.random.default_rng(0)
@@ -113,7 +117,7 @@ for v in range(d.V):
         r2.insert(0, "method", "Per-feature regression")
         r2.insert(1, "component", "total")
         parts = [r1, r2]
-        for t in "SOTV":  # effect through one block type: factors of that type only
+        for t in ("" if args.no_components else "SOTV"):  # effect through one block type: factors of that type only
             ct = cv[ktype[cv] == t]
             if len(ct) == 0:
                 continue

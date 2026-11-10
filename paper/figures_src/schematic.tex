@@ -24,7 +24,7 @@
   }
   \foreach \c/\t in {0/SKM,1/HRT,2/LIV,3/LUN,4/BAT}
     \node[font=\scriptsize] at (\c*0.7+0.31, 0.45) {\t};
-  \node[font=\scriptsize, text=black!60] at (1.7, -2.05) {views $y^{v}_n$, $v=(\text{ome},\text{tissue})$};
+  \node[font=\scriptsize, text=black!60, anchor=east] at (1.0, -2.05) {views $y^{v}_n$, $v=(\text{ome},\text{tissue})$};
   % highlight one view and its blocks
   \node[view, fill=blue!35, draw=black] at (v12) {};
   \draw[orange!80!black, thick, rounded corners=2pt] ($(v10.north west)+(-0.05,0.05)$) rectangle ($(v14.south east)+(0.05,-0.05)$);
@@ -42,7 +42,7 @@
   \node[align=left, anchor=west] at (4.15, -2.35) {$y^{v}_n = \mu^v + W^{v} z_n + J^{v} x^{m}_n + G^{v} x^{t}_n + L^{v} x^{v}_n + \epsilon^{v}_n$, \quad $f_n \sim \mathcal{N}(B\chi_n, I)$};
   \draw[arr, blue!60] (z.west) to[out=180,in=20] ($(v14.north east)+(0.1,0)$);
   \draw[arr, orange!80!black] (xm.west) -- ($(v14.east)+(0.12,0)$);
-  \draw[arr, teal!80!black] (xt.west) to[out=180,in=-20] ($(v34.south east)+(0.1,0.05)$);
+  \draw[arr, teal!80!black] (xt.west) to[out=190,in=-45] ($(v32.south east)+(0.06,-0.1)$);
   \node[font=\scriptsize, align=center, text=blue!60!black] at (5.0, 0.55) {shared: all views};
   \node[font=\scriptsize, align=center, text=orange!70!black] at (5.0, -0.42) {ome: row};
   \node[font=\scriptsize, align=center, text=teal!70!black] at (5.0, -1.38) {tissue: column};

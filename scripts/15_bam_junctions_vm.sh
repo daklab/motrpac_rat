@@ -8,7 +8,7 @@
 # written to /scratch/token from the local machine and refreshed every 30 min.
 set -euo pipefail
 BILL=knowles-comp-d-ee4e
-STRAND=${STRAND:-XS}   # regtools -s; set after inspecting one BAM
+STRAND=${STRAND:-FR}   # regtools -s; FR: 97% of chr1 junctions have GT-AG on the assigned strand (2% for RF)
 
 case "$1" in
 setup)

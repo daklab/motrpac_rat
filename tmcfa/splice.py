@@ -94,3 +94,46 @@ def assign_genes(feature_ids, ss, bodies, tol=1):
         inside = g[(g["start"] <= a) & (g["end"] >= b)]
         out.append(inside["gene_id"].iloc[0] if len(inside) == 1 else None)
     return out
+
+
+def add_splice_counts(data, root):
+    """Copy of data for the Dirichlet-multinomial likelihood: each SPLICE view is extended by its 'other' columns
+    (scripts/18_splice_counts.py; Y = 0 and M = 0 there, so they never enter the encoder or Gaussian scores), and
+    data.extra["dm"] holds, per view (None for non-SPLICE views): counts (N x p_v' tensor), clu (p_v' cluster index),
+    n_sel (number of selected introns, the first columns), psi_mean / psi_sd (n_sel, the standardization of Y)."""
+    import os
+
+    import torch
+
+    from .data import MultiViewData
+
+    ft = data.extra["features"].set_index(["view", "feature_ID"])
+    Y, M, fids, dm = list(data.Y), list(data.M), list(data.feature_ids), []
+    for v, name in enumerate(data.view_names):
+        if data.ome[v] != "SPLICE":
+            dm.append(None)
+            continue
+        C = pd.read_parquet(os.path.join(root, "splice_counts", f"{name}.parquet")).reindex(data.sample_ids).fillna(0)
+        cl = pd.read_csv(os.path.join(root, "splice_counts", f"{name}_clusters.tsv"), sep="\t")
+        p = data.p[v]
+        assert list(C.columns[:p]) == list(data.feature_ids[v])
+        extra = C.shape[1] - p
+        Y[v] = torch.cat([data.Y[v], torch.zeros(data.N, extra)], 1)
+        M[v] = torch.cat([data.M[v], torch.zeros(data.N, extra)], 1)
+        fids[v] = list(C.columns)
+        st = ft.loc[[(name, f) for f in data.feature_ids[v]]]
+        dm.append(dict(counts=torch.tensor(C.values, dtype=torch.float32),
+                       clu=torch.tensor(pd.factorize(cl["cluster"])[0], dtype=torch.long), n_sel=p,
+                       psi_mean=torch.tensor(st["mean"].values, dtype=torch.float32),
+                       psi_sd=torch.tensor(st["sd"].values, dtype=torch.float32)))
+    out = MultiViewData(Y, M, data.ome, data.tissue, data.X, data.view_names, data.sample_ids, fids,
+                        data.covariate_names, dict(data.extra))
+    out.extra["dm"] = dm
+    return out
+
+
+def extend_masks(masks, data_dm):
+    """Masks of the original views padded with zeros for the 'other' columns of the DM data."""
+    import torch
+    return [torch.cat([m, torch.zeros(m.shape[0], data_dm.p[v] - m.shape[1])], 1) if data_dm.p[v] > m.shape[1] else m
+            for v, m in enumerate(masks)]

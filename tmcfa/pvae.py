@@ -10,6 +10,11 @@ block embedding maps the pooled summary (and covariates) to a Gaussian q(f_b | y
 Decoder: identical to tMCFA, y_v = mu_v + Lambda_v f[blocks(v)] + eps, eps ~ N(0, Psi_v), with
 prior f ~ N(B chi, I) and block-pooled ARD priors on the loadings (closed-form alpha updates).
 Training maximizes the ELBO with additional random view/element dropout of the encoder input (as in the partial VAE).
+
+Count views (data.extra["dm"], LeafCutter intron clusters): the decoder output eta = mu + Lambda f is a vector of
+intron logits, and the junction counts y_nc of cluster c follow a Dirichlet-multinomial with alpha_nj =
+kappa_c softmax_c(eta_n)_j (one concentration kappa_c per cluster). The encoder input of these views is still the
+standardized intron usage ratio; predictions are the expected ratios softmax_c(eta), standardized in the same way.
 """
 import math
 
@@ -24,7 +29,7 @@ from .blocks import BlockStructure
 class PartialVAE(nn.Module):
     def __init__(self, data, k_shared=10, k_ome=5, k_tissue=5, k_view=3, d_emb=16, hidden=64, block_emb=8,
                  ard=True, decoder="linear", dec_hidden=64, pool="mean", n_heads=4,
-                 ppca_lambda=1.0, frame_gamma=0.01, ppca_dim=16, ppca_iters=None, b_prior=0.0):
+                 ppca_lambda=1.0, frame_gamma=0.01, ppca_dim=16, ppca_iters=None, b_prior=0.0, dm_kappa_init=30.0):
         super().__init__()
         self.b_prior = b_prior  # precision of a N(0, 1 / b_prior) prior on B (non-intercept columns); 0 = flat
         self.bs = bs = BlockStructure(data.ome, data.tissue, k_shared, k_ome, k_tissue, k_view)
@@ -94,6 +99,71 @@ class PartialVAE(nn.Module):
             self.register_buffer(f"vblk{v}", torch.tensor([self.block_names.index(bb[0]) for bb in bs.view_blocks[v]], dtype=torch.long))
         if pool in ("ppca", "mean"):
             self._setup_chunks(data.p)
+        self._setup_dm(data.extra.get("dm") if data.extra else None, dm_kappa_init)
+
+    def _setup_dm(self, dm, kappa_init=30.0):
+        """Global index buffers for the Dirichlet-multinomial count views (see module docstring)."""
+        self.has_dm = dm is not None and any(x is not None for x in dm)
+        P = int(self.offsets[-1])
+        is_dm = torch.zeros(P, dtype=torch.bool)
+        if not self.has_dm:
+            self.register_buffer("is_dm", is_dm)
+            return
+        idx, clu, cview, counts, sel_idx, pm, ps = [], [], [], [], [], [], []
+        nclu = 0
+        for v, x in enumerate(dm):
+            if x is None:
+                continue
+            o = int(self.offsets[v])
+            p = self.p[v]
+            idx.append(torch.arange(o, o + p))
+            clu.append(x["clu"] + nclu)
+            k = int(x["clu"].max()) + 1
+            cview.append(torch.full((k,), v, dtype=torch.long))
+            nclu += k
+            counts.append(x["counts"])
+            sel_idx.append(torch.arange(o, o + x["n_sel"]))
+            pm.append(x["psi_mean"])
+            ps.append(x["psi_sd"])
+        idx, clu = torch.cat(idx), torch.cat(clu)
+        is_dm[idx] = True
+        self.register_buffer("is_dm", is_dm)
+        self.register_buffer("dm_idx", idx)  # global feature index of every count column
+        self.register_buffer("dm_clu", clu)  # cluster of every count column
+        self.register_buffer("dm_cview", torch.cat(cview))  # view of every cluster
+        self.register_buffer("dm_counts", torch.cat(counts, 1))  # N x n_dm
+        self.register_buffer("dm_sel", torch.cat(sel_idx))  # global index of the selected introns (have Y)
+        self.register_buffer("dm_psi_mean", torch.cat(pm))
+        self.register_buffer("dm_psi_sd", torch.cat(ps))
+        self.n_clu = nclu
+        # initialize intron logits at the pooled log proportions and the concentrations at kappa_init
+        tot = self.dm_counts.sum(0)
+        ctot = torch.zeros(nclu).index_add_(0, clu, tot)
+        with torch.no_grad():
+            self.mu[idx] = torch.log((tot + 0.5) / (ctot[clu] + 1.0))
+        self.log_kappa = nn.Parameter(torch.full((nclu,), math.log(kappa_init)))
+
+    def _dm_logp(self, eta):
+        """Within-cluster log softmax of the intron logits eta (N x n_dm)."""
+        N = eta.shape[0]
+        mx = torch.full((N, self.n_clu), -1e30, device=eta.device).scatter_reduce(
+            1, self.dm_clu[None].expand(N, -1), eta.detach(), "amax", include_self=True)
+        e = torch.exp(eta - mx[:, self.dm_clu])
+        z = torch.zeros(N, self.n_clu, device=eta.device).index_add(1, self.dm_clu, e)
+        return eta - mx[:, self.dm_clu] - torch.log(z[:, self.dm_clu])
+
+    def dm_loglik(self, eta, rows):
+        """Dirichlet-multinomial log-likelihood (up to the multinomial coefficient) of the junction counts.
+        eta: N x n_dm intron logits; rows: N x n_clu, 1 where the cluster's view is observed for the animal."""
+        y = self.dm_counts
+        N = y.shape[0]
+        kappa = self.log_kappa.exp()
+        a = kappa[self.dm_clu][None] * self._dm_logp(eta).exp()
+        n = torch.zeros(N, self.n_clu, device=y.device).index_add(1, self.dm_clu, y)
+        per_clu = torch.lgamma(kappa)[None] - torch.lgamma(kappa[None] + n)
+        per_col = torch.lgamma(a + y) - torch.lgamma(a)
+        per_clu = per_clu + torch.zeros_like(per_clu).index_add(1, self.dm_clu, per_col)
+        return (rows * per_clu).sum()
 
     def _setup_chunks(self, p, chunk=65536):
         """(view, start, end) feature chunks, so per-chunk intermediates (N x 4 x chunk, chunk x d^2) stay small."""
@@ -125,7 +195,10 @@ class PartialVAE(nn.Module):
         d = b.shape[1]
         lam = self.ppca_lambda
         if rho is None:
-            rho = torch.exp(-self.log_psi.detach())  # feature precisions from the decoder noise model
+            # feature precisions from the decoder noise model; count features have no Gaussian noise model, so their
+            # precision is a free parameter trained through the encoder
+            lp = torch.where(self.is_dm, self.log_psi, self.log_psi.detach())
+            rho = torch.exp(-lp)
         w = Mcat * rho[None, :]
         ck = torch.utils.checkpoint.checkpoint
         nblk = len(self.block_names)
@@ -256,7 +329,9 @@ class PartialVAE(nn.Module):
         cb = torch.einsum("nbvh,nvhd->nbhd", a, vv).reshape(N, -1, H)
         return cv, cb
 
-    def decode_cat(self, f):
+    def decode_cat(self, f, raw=False):
+        """Decoder mean (N x P). For count views: raw=True gives the intron logits, otherwise the expected usage
+        ratios, standardized as the data (selected introns; 'other' columns get the ratio itself)."""
         Ls = self.L
         parts = []
         for v in range(len(self.p)):
@@ -265,7 +340,13 @@ class PartialVAE(nn.Module):
             if self.decoder_type == "mlp":
                 yv = yv + self.dec_mlp[v](fv)
             parts.append(yv)
-        return self.mu + torch.cat(parts, 1)
+        y = self.mu + torch.cat(parts, 1)
+        if raw or not self.has_dm:
+            return y
+        psi = self._dm_logp(y[:, self.dm_idx]).exp()
+        y = y.index_copy(1, self.dm_idx, psi)
+        z = (y[:, self.dm_sel] - self.dm_psi_mean) / self.dm_psi_sd
+        return y.index_copy(1, self.dm_sel, z)
 
     def decode(self, f):
         y = self.decode_cat(f)
@@ -277,10 +358,16 @@ class PartialVAE(nn.Module):
         kl = 0.5 * ((logv.exp() + (mean - prior) ** 2) - 1 - logv).sum()
         rec = 0.0
         lp = self.log_psi
+        if self.has_dm:  # count likelihood for the animals whose view is observed (in the training mask)
+            cnt = torch.zeros(Mcat.shape[0], len(self.p), device=Mcat.device).index_add_(1, self.view_of, Mcat)
+            rows = (cnt > 0).float()[:, self.dm_cview]
         for _ in range(n_samples):
             f = mean + torch.randn_like(mean) * (0.5 * logv).exp()
-            yh = self.decode_cat(f)
-            rec = rec + 0.5 * (Mcat * ((Ycat - yh) ** 2 * torch.exp(-lp) + lp + math.log(2 * math.pi))).sum()
+            yh = self.decode_cat(f, raw=True)
+            Mg = Mcat * (~self.is_dm).float()[None]
+            rec = rec + 0.5 * (Mg * ((Ycat - yh) ** 2 * torch.exp(-lp) + lp + math.log(2 * math.pi))).sum()
+            if self.has_dm:
+                rec = rec - self.dm_loglik(yh[:, self.dm_idx], rows)
         rec = rec / n_samples
         reg = 0.5 * sum((L_ ** 2 * self.alpha[getattr(self, f"cols{v}")][None, :]).sum() for v, L_ in enumerate(self.L))
         reg = reg + 0.5 * self.b_prior * (self.B[:, 1:] ** 2).sum()
@@ -315,13 +402,14 @@ class PartialVAE(nn.Module):
 
 
 def fit_pvae(data, n_steps=3000, lr=5e-3, view_drop=0.2, elem_drop=0.2, device="cuda", seed=0, verbose=False,
-             ard_every=50, b_update="final", b_every=10, **kw):
+             ard_every=50, b_update="final", b_every=10, dm_kappa_warmup=0.3, **kw):
     """B is fitted with the other parameters by Adam; it then stays far from its optimum given the encoder (which also
     takes X as input), and L B is a shrunk, distorted estimate of the training effects. b_update="final" sets B to its
     closed form given the trained encoder (update_B) after the last step; "grad" keeps the Adam estimate; "iter" sets
     B in closed form every b_every steps (B not trained by Adam). With a flat prior on B (b_prior = 0), "iter" drifts
     until the factors are explained by X alone: the scale of the group effect L B moves into the unpenalized B while
-    the ARD prior shrinks L."""
+    the ARD prior shrinks L. Count views: the cluster concentrations stay at their initial value (dm_kappa_init) for
+    the first dm_kappa_warmup fraction of the steps, then are learned."""
     torch.manual_seed(seed)
     d = data.to(device)
     model = PartialVAE(d, **kw).to(device)
@@ -341,6 +429,8 @@ def fit_pvae(data, n_steps=3000, lr=5e-3, view_drop=0.2, elem_drop=0.2, device="
         loss, rec, kl = model.elbo(Ycat, Mcat, d.X, Ycat * Min, Min)
         opt.zero_grad()
         loss.backward()
+        if model.has_dm and step < dm_kappa_warmup * n_steps:
+            model.log_kappa.grad = None  # Adam skips parameters without a gradient
         opt.step()
         sched.step()
         if model.ard and step > 0 and step % ard_every == 0:

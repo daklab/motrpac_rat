@@ -168,3 +168,6 @@ Hallmark/Reactome results (8-week effect, sexes averaged) compared with per-feat
 
 ## RNA-seq BAM access (2026-11-11)
 PASS1B RNA-seq BAMs (`{viallabel}_star_aligned.bam` with `.bai`) are readable from the MoTrPAC raw bucket (requester-pays). Directory listing is denied but wildcard listing works. Manifest in `results/bam_manifest.tsv.gz`: 935 BAMs, 3.6 TB, 19 tissues, 50 animals per tissue (24 and 25 for ovaries and testes), all matching PHENO vial labels; the extra files are reference/QC vials. Intended use: LeafCutter intron clusters as a splicing ome.
+
+## Splice junction extraction (2026-11-11)
+`scripts/15_bam_junctions_vm.sh` ran on a 16-core GCP VM in the bucket's region (us-central1; 950 MiB/s reads, no egress for BAMs). Per BAM: copy BAM+BAI to local NVMe, `regtools junctions extract -a 8 -m 50 -M 500000 -s FR`, gzip, delete the BAM. Strand: with `-s FR`, 97% of chr1 junctions (≥20 reads) in one liver BAM had GT-AG on the assigned strand, versus 2% with `-s RF`, so the library is FR. All 935 BAMs completed (≈3.5 h wall, 12 parallel jobs, 0 failures); junction files (4.4 GB, md5-verified) are in `data/leafcutter/junc/{viallabel}.junc.gz`. Reference genome is Ensembl Rnor_6.0 (release 96) with `chr` prefixes in the BAMs. The VM was deleted afterwards. Next: LeafCutter intron clustering per tissue and a splicing ome (intron usage ratios) for TOPAZ.

@@ -43,6 +43,7 @@ ap.add_argument("--mofa_k", type=int, default=50)
 ap.add_argument("--pvae_steps", type=int, default=3000)
 ap.add_argument("--task", default="both")
 ap.add_argument("--effect_splits", type=int, default=2)
+ap.add_argument("--targets", default="PROT,PHOSPHO,TRNSCRPT", help="omes whose views are hidden for half of the animals")
 args = ap.parse_args()
 os.makedirs("results", exist_ok=True)
 
@@ -154,7 +155,7 @@ if args.task in ("both", "effects"):
     rows = pd.read_csv(out, sep="\t").to_dict("records") if os.path.exists(out) else []
     done = {(r["method"], r["split"], r["target"]) for r in rows}
     rats = d.extra["rats"]
-    for target in ["PROT", "PHOSPHO", "TRNSCRPT"]:
+    for target in args.targets.split(","):
         tv = [v for v in range(d.V) if d.ome[v] == target]
         for s in range(args.effect_splits):
             # split animals in half within each sex x group cell; target views of one half are hidden,

@@ -27,7 +27,7 @@ from tmcfa.model_em import TMCFA, build_graph
 from tmcfa.pvae import fit_pvae
 from tmcfa.mofa import fit_mofa
 from tmcfa.hvae import fit_hvae
-from tmcfa.splice import add_splice_counts, extend_masks
+from tmcfa.splice import add_splice_counts, add_splice_depth, extend_masks
 
 warnings.filterwarnings("ignore")
 ap = argparse.ArgumentParser()
@@ -77,6 +77,10 @@ def methods():
                                                       k_view=5, pool="mean"),
         "Partial VAE (DM splice)": lambda x: fit_pvae(x, n_steps=args.pvae_steps, k_shared=10, k_ome=5, k_tissue=5,
                                                       k_view=5, pool="ppca", ppca_iters=None),
+        "Partial VAE (depth)": lambda x: fit_pvae(x, n_steps=args.pvae_steps, k_shared=10, k_ome=5, k_tissue=5,
+                                                  k_view=5, pool="ppca", ppca_iters=None),
+        "Partial VAE (DM splice, depth)": lambda x: fit_pvae(x, n_steps=args.pvae_steps, k_shared=10, k_ome=5,
+                                                             k_tissue=5, k_view=5, pool="ppca", ppca_iters=None),
         "MOFA+": lambda x: fit_mofa(x, n_factors=args.mofa_k, seed=0, gpu=True, verbose=True),
         "BIDIFAC+": lambda x: BIDIFACPlus(modules="search").fit(x),
         "BIDIFAC+ (fixed modules)": lambda x: BIDIFACPlus(modules="fixed").fit(x),
@@ -102,8 +106,16 @@ d_gene = replace_views(d, atac_gene) if atac_gene else d
 
 
 # Dirichlet-multinomial splicing likelihood: SPLICE views carry junction counts and per-cluster 'other' columns
-DM = "Partial VAE (DM splice)"
-d_dm = add_splice_counts(d, args.root) if DM in use else None
+# depth: encoder precision of SPLICE entries scaled by cluster read depth. Methods using their own data copy:
+DM, DM_DEP, DEP = "Partial VAE (DM splice)", "Partial VAE (DM splice, depth)", "Partial VAE (depth)"
+d_dm = add_splice_counts(d, args.root) if {DM, DM_DEP} & set(use) else None
+own_data = {}
+if DM in use:
+    own_data[DM] = d_dm
+if DM_DEP in use:
+    own_data[DM_DEP] = add_splice_depth(d_dm, args.root)
+if DEP in use:
+    own_data[DEP] = add_splice_depth(d, args.root)
 
 
 def gene_masks(masks):
@@ -140,9 +152,10 @@ if args.task in ("both", "heldout"):
             if name in ("BMTF", "Covariates only (gene-level ATAC)"):
                 trs, tes = gene_masks(tr), gene_masks(te)
                 dd, dtrs = d_gene, d_gene.with_masks(trs)
-            elif name == DM:
-                trs, tes = extend_masks(tr, d_dm), extend_masks(te, d_dm)
-                dd, dtrs = d_dm, d_dm.with_masks(trs)
+            elif name in own_data:
+                dd = own_data[name]
+                trs, tes = extend_masks(tr, dd), extend_masks(te, dd)
+                dtrs = dd.with_masks(trs)
             if fn is None:
                 pred = covariate_predict(dtrs.Y, dtrs.M, dtrs.X)
             else:
@@ -190,8 +203,8 @@ if args.task in ("both", "effects"):
                 elif name == "BMTF":
                     dsg = d_gene.with_masks(gene_masks(masks))
                     est = effects(name, fn(dsg), dsg)
-                elif name == DM:
-                    dsd = d_dm.with_masks(extend_masks(masks, d_dm))
+                elif name in own_data:
+                    dsd = own_data[name].with_masks(extend_masks(masks, own_data[name]))
                     est = [e[: d.p[v]] for v, e in enumerate(effects(name, fn(dsd), dsd))]
                 else:
                     est = effects(name, fn(dsub), dsub)

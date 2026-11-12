@@ -137,3 +137,31 @@ def extend_masks(masks, data_dm):
     import torch
     return [torch.cat([m, torch.zeros(m.shape[0], data_dm.p[v] - m.shape[1])], 1) if data_dm.p[v] > m.shape[1] else m
             for v, m in enumerate(masks)]
+
+
+def add_splice_depth(data, root):
+    """Copy of data with data.extra["depth"]: per view (None for non-SPLICE views) an N x p_v tensor holding, for every
+    column, the junction reads of its cluster in each animal (n_nc), from scripts/18_splice_counts.py. Works for the
+    standardized-ratio data and for the count data of add_splice_counts (columns matched by name). Used by TOPAZ to
+    scale the encoder precision of each entry by n_nc / (n_nc + c)."""
+    import os
+
+    import torch
+
+    from .data import MultiViewData
+
+    depth = []
+    for v, name in enumerate(data.view_names):
+        if data.ome[v] != "SPLICE":
+            depth.append(None)
+            continue
+        C = pd.read_parquet(os.path.join(root, "splice_counts", f"{name}.parquet")).reindex(data.sample_ids).fillna(0)
+        cl = pd.read_csv(os.path.join(root, "splice_counts", f"{name}_clusters.tsv"), sep="\t")
+        tot = C.T.groupby(cl["cluster"].values).sum().T  # N x clusters
+        col_clu = dict(zip(cl["column"], cl["cluster"]))
+        n = tot[[col_clu[f] for f in data.feature_ids[v]]].values
+        depth.append(torch.tensor(n, dtype=torch.float32))
+    out = MultiViewData(data.Y, data.M, data.ome, data.tissue, data.X, data.view_names, data.sample_ids,
+                        data.feature_ids, data.covariate_names, dict(data.extra))
+    out.extra["depth"] = depth
+    return out

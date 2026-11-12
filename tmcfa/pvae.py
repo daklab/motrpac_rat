@@ -15,6 +15,10 @@ Count views (data.extra["dm"], LeafCutter intron clusters): the decoder output e
 intron logits, and the junction counts y_nc of cluster c follow a Dirichlet-multinomial with alpha_nj =
 kappa_c softmax_c(eta_n)_j (one concentration kappa_c per cluster). The encoder input of these views is still the
 standardized intron usage ratio; predictions are the expected ratios softmax_c(eta), standardized in the same way.
+
+Depth-aware precision (data.extra["depth"], either likelihood): the encoder precision of a count-derived entry is
+rho_ni = rho_i n_nc / (n_nc + c), with n_nc the reads of the entry's cluster c in sample n and a learned c > 0, so
+ratios from few reads contribute less to the pooled posterior.
 """
 import math
 
@@ -29,7 +33,8 @@ from .blocks import BlockStructure
 class PartialVAE(nn.Module):
     def __init__(self, data, k_shared=10, k_ome=5, k_tissue=5, k_view=3, d_emb=16, hidden=64, block_emb=8,
                  ard=True, decoder="linear", dec_hidden=64, pool="mean", n_heads=4,
-                 ppca_lambda=1.0, frame_gamma=0.01, ppca_dim=16, ppca_iters=None, b_prior=0.0, dm_kappa_init=30.0):
+                 ppca_lambda=1.0, frame_gamma=0.01, ppca_dim=16, ppca_iters=None, b_prior=0.0, dm_kappa_init=30.0,
+                 depth_c_init=10.0):
         super().__init__()
         self.b_prior = b_prior  # precision of a N(0, 1 / b_prior) prior on B (non-intercept columns); 0 = flat
         self.bs = bs = BlockStructure(data.ome, data.tissue, k_shared, k_ome, k_tissue, k_view)
@@ -100,6 +105,20 @@ class PartialVAE(nn.Module):
         if pool in ("ppca", "mean"):
             self._setup_chunks(data.p)
         self._setup_dm(data.extra.get("dm") if data.extra else None, dm_kappa_init)
+        self._setup_depth(data.extra.get("depth") if data.extra else None, depth_c_init)
+
+    def _setup_depth(self, depth, c_init=10.0):
+        """Read depth of count-derived entries (data.extra["depth"]): the PPCA pooling weight of entry (n, i) is
+        multiplied by n_ni / (n_ni + c), with n_ni the reads of feature i's cluster in sample n and c > 0 learned."""
+        self.has_depth = depth is not None and any(x is not None for x in depth)
+        if not self.has_depth:
+            return
+        assert self.pool == "ppca", "depth-aware precision is implemented for PPCA pooling"
+        idx = [torch.arange(int(self.offsets[v]), int(self.offsets[v]) + x.shape[1]) for v, x in enumerate(depth)
+               if x is not None]
+        self.register_buffer("dep_idx", torch.cat(idx))  # global feature index of the depth-weighted columns
+        self.register_buffer("dep_n", torch.cat([x for x in depth if x is not None], 1))  # N x n_dep cluster reads
+        self.log_depth_c = nn.Parameter(torch.tensor(math.log(c_init)))
 
     def _setup_dm(self, dm, kappa_init=30.0):
         """Global index buffers for the Dirichlet-multinomial count views (see module docstring)."""
@@ -200,6 +219,10 @@ class PartialVAE(nn.Module):
             lp = torch.where(self.is_dm, self.log_psi, self.log_psi.detach())
             rho = torch.exp(-lp)
         w = Mcat * rho[None, :]
+        if self.has_depth:  # rho_ni = rho_i n_ni / (n_ni + c)
+            assert w.shape[0] == self.dep_n.shape[0], "depth weights are tied to the training samples"
+            g = self.dep_n / (self.dep_n + self.log_depth_c.exp())
+            w = w.index_copy(1, self.dep_idx, w[:, self.dep_idx] * g)
         ck = torch.utils.checkpoint.checkpoint
         nblk = len(self.block_names)
         tv = torch.zeros(N, V, d, device=Ycat.device, dtype=b.dtype)

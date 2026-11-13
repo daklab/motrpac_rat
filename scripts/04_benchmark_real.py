@@ -10,11 +10,13 @@ import argparse
 import os
 import sys
 import time
+import re
 import warnings
 
 import numpy as np
 import pandas as pd
 import torch
+from safetensors.torch import save_file
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from tmcfa.convex import ConvexTMCFA
@@ -118,6 +120,38 @@ if DEP in use:
     own_data[DEP] = add_splice_depth(d, args.root)
 
 
+def _slug(name):
+    return re.sub(r"[^A-Za-z0-9]+", "_", name).strip("_")
+
+
+def save_run(kind, name, split, m=None, arrays=None, target=None):
+    """Per-run outputs under results/runs/<tag>/<kind>/: model parameters (<run>.model.safetensors, for models with a
+    state_dict) and arrays (<run>.safetensors: held-out predictions or effect estimates)."""
+    d_ = os.path.join("results", "runs", args.tag, kind)
+    os.makedirs(d_, exist_ok=True)
+    run = _slug(name) + (f"_{target}" if target else "") + f"_split{split}"
+    if m is not None and hasattr(m, "state_dict"):
+        try:
+            save_file(m.state_dict(), os.path.join(d_, f"{run}.model.safetensors"))
+        except Exception as ex:  # keep the benchmark running if a model's parameters cannot be serialized
+            print("checkpoint not saved:", name, ex, flush=True)
+    if arrays:
+        save_file({k: torch.as_tensor(a).detach().cpu().float().contiguous() if not k.endswith(":rows")
+                   else torch.as_tensor(a).long().contiguous() for k, a in arrays.items()},
+                  os.path.join(d_, f"{run}.safetensors"))
+
+
+def heldout_arrays(pred, tes, names):
+    """Predictions at the animals with held-out entries of each view: '<view>' (n_v x p_v) and '<view>:rows'."""
+    out = {}
+    for v, (p_, te) in enumerate(zip(pred, tes)):
+        rows = torch.nonzero(torch.as_tensor(te).sum(1) > 0)[:, 0].cpu()
+        if len(rows):
+            out[names[v]] = torch.as_tensor(p_).detach().cpu()[rows]
+            out[f"{names[v]}:rows"] = rows
+    return out
+
+
 def gene_masks(masks):
     """Carry animal-view masks over to the gene-level ATAC views."""
     return [(masks[v].sum(1) > 0).float()[:, None] * d_gene.M[v] if v in atac_gene else masks[v] for v in range(d.V)]
@@ -170,6 +204,7 @@ if args.task in ("both", "heldout"):
                                  r2=val, r2_pooled=tot, mae=maev[v], mae_pooled=mae_tot, time=time.time() - t0,
                                  space="gene" if (dd is d_gene and v in atac_gene) else "feature"))
             print(name, s, round(tot, 4), round(float(np.nanmean(r2v)), 4), round(time.time() - t0, 1), flush=True)
+            save_run("heldout", name, s, m=None if fn is None else m, arrays=heldout_arrays(pred, tes, d.view_names))
             pd.DataFrame(rows).to_csv(out, sep="\t", index=False)
             del pred
             m = None
@@ -200,16 +235,22 @@ if args.task in ("both", "effects"):
                 if (name, s, target) in done:
                     continue
                 t0 = time.time()
+                m = None
                 if fn is None:
                     est = [e @ C for e in ols_effects(dsub.Y, dsub.M, dsub.X)]
                 elif name == "BMTF":
                     dsg = d_gene.with_masks(gene_masks(masks))
-                    est = effects(name, fn(dsg), dsg)
+                    m = fn(dsg)
+                    est = effects(name, m, dsg)
                 elif name in own_data:
                     dsd = own_data[name].with_masks(extend_masks(masks, own_data[name]))
-                    est = [e[: d.p[v]] for v, e in enumerate(effects(name, fn(dsd), dsd))]
+                    m = fn(dsd)
+                    est = [e[: d.p[v]] for v, e in enumerate(effects(name, m, dsd))]
                 else:
-                    est = effects(name, fn(dsub), dsub)
+                    m = fn(dsub)
+                    est = effects(name, m, dsub)
+                save_run("effects", name, s, m=m, arrays={d.view_names[v]: est[v] for v in tv}, target=target)
+                m = None
                 for v in tv:
                     a, b = est[v].ravel(), full[v].ravel()
                     rows.append(dict(method=name, split=s, target=target, view=d.view_names[v], tissue=d.tissue[v],

@@ -79,7 +79,7 @@ def methods():
                                                       k_view=5, pool="ppca", ppca_iters=None),
         "Partial VAE (depth)": lambda x: fit_pvae(x, n_steps=args.pvae_steps, k_shared=10, k_ome=5, k_tissue=5,
                                                   k_view=5, pool="ppca", ppca_iters=None),
-        "Partial VAE (DM splice, depth)": lambda x: fit_pvae(x, n_steps=args.pvae_steps, k_shared=10, k_ome=5,
+        "Partial VAE (DM splice + depth)": lambda x: fit_pvae(x, n_steps=args.pvae_steps, k_shared=10, k_ome=5,
                                                              k_tissue=5, k_view=5, pool="ppca", ppca_iters=None),
         "MOFA+": lambda x: fit_mofa(x, n_factors=args.mofa_k, seed=0, gpu=True, verbose=True),
         "BIDIFAC+": lambda x: BIDIFACPlus(modules="search").fit(x),
@@ -107,7 +107,7 @@ d_gene = replace_views(d, atac_gene) if atac_gene else d
 
 # Dirichlet-multinomial splicing likelihood: SPLICE views carry junction counts and per-cluster 'other' columns
 # depth: encoder precision of SPLICE entries scaled by cluster read depth. Methods using their own data copy:
-DM, DM_DEP, DEP = "Partial VAE (DM splice)", "Partial VAE (DM splice, depth)", "Partial VAE (depth)"
+DM, DM_DEP, DEP = "Partial VAE (DM splice)", "Partial VAE (DM splice + depth)", "Partial VAE (depth)"
 d_dm = add_splice_counts(d, args.root) if {DM, DM_DEP} & set(use) else None
 own_data = {}
 if DM in use:

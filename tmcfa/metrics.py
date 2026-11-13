@@ -34,6 +34,19 @@ def heldout_r2(pred, Y, train_mask, test_mask, per_view=False):
     return 1 - nums.sum() / dens.sum()
 
 
+def heldout_mae(pred, Y, test_mask, per_view=False):
+    """Mean absolute error on held-out entries (per view, or pooled over all held-out entries)."""
+    nums, cnts = [], []
+    for v in range(len(Y)):
+        y, te, p = _np(Y[v]), _np(test_mask[v]), _np(pred[v])
+        nums.append((np.abs(p - y) * te).sum())
+        cnts.append(te.sum())
+    nums, cnts = np.array(nums), np.array(cnts)
+    if per_view:
+        return np.where(cnts > 0, nums / np.maximum(cnts, 1), np.nan)
+    return nums.sum() / cnts.sum()
+
+
 def contrast_matrix(covariate_names):
     """Map covariate coefficients to sex-specific training effects (group vs control within sex).
 

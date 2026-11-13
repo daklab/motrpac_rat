@@ -22,7 +22,7 @@ from tmcfa.bidifac import BIDIFACPlus
 from tmcfa.bmtf import BMTF
 from tmcfa.data import holdout_masks, load_atac_gene, load_processed, replace_views
 from tmcfa.graph import build_edges
-from tmcfa.metrics import contrast_matrix, covariate_predict, heldout_r2, ols_effects
+from tmcfa.metrics import contrast_matrix, covariate_predict, heldout_mae, heldout_r2, ols_effects
 from tmcfa.model_em import TMCFA, build_graph
 from tmcfa.pvae import fit_pvae
 from tmcfa.mofa import fit_mofa
@@ -163,9 +163,11 @@ if args.task in ("both", "heldout"):
                 pred = predict(name, m, dtrs)
             r2v = heldout_r2(pred, dd.Y, trs, tes, per_view=True)
             tot = heldout_r2(pred, dd.Y, trs, tes)
+            maev = heldout_mae(pred, dd.Y, tes, per_view=True)
+            mae_tot = heldout_mae(pred, dd.Y, tes)
             for v, val in enumerate(r2v):
                 rows.append(dict(method=name, split=s, view=d.view_names[v], ome=d.ome[v], tissue=d.tissue[v],
-                                 r2=val, r2_pooled=tot, time=time.time() - t0,
+                                 r2=val, r2_pooled=tot, mae=maev[v], mae_pooled=mae_tot, time=time.time() - t0,
                                  space="gene" if (dd is d_gene and v in atac_gene) else "feature"))
             print(name, s, round(tot, 4), round(float(np.nanmean(r2v)), 4), round(time.time() - t0, 1), flush=True)
             pd.DataFrame(rows).to_csv(out, sep="\t", index=False)
@@ -211,7 +213,7 @@ if args.task in ("both", "effects"):
                 for v in tv:
                     a, b = est[v].ravel(), full[v].ravel()
                     rows.append(dict(method=name, split=s, target=target, view=d.view_names[v], tissue=d.tissue[v],
-                                     corr=np.corrcoef(a, b)[0, 1], rmse=np.sqrt(np.mean((a - b) ** 2))))
+                                     corr=np.corrcoef(a, b)[0, 1], rmse=np.sqrt(np.mean((a - b) ** 2)), mae=np.mean(np.abs(a - b))))
                 print("effects", target, name, s, round(np.mean([r["corr"] for r in rows[-len(tv):]]), 3),
                       round(time.time() - t0, 1), flush=True)
                 pd.DataFrame(rows).to_csv(out, sep="\t", index=False)

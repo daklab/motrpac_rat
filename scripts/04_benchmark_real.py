@@ -79,6 +79,8 @@ def methods():
                                                       k_view=5, pool="mean"),
         "Partial VAE (DM splice)": lambda x: fit_pvae(x, n_steps=args.pvae_steps, k_shared=10, k_ome=5, k_tissue=5,
                                                       k_view=5, pool="ppca", ppca_iters=None),
+        "Partial VAE (no depth)": lambda x: fit_pvae(x, n_steps=args.pvae_steps, k_shared=10, k_ome=5, k_tissue=5,
+                                                     k_view=5, pool="ppca", ppca_iters=None),
         "Partial VAE (depth)": lambda x: fit_pvae(x, n_steps=args.pvae_steps, k_shared=10, k_ome=5, k_tissue=5,
                                                   k_view=5, pool="ppca", ppca_iters=None),
         "Partial VAE (DM splice + depth)": lambda x: fit_pvae(x, n_steps=args.pvae_steps, k_shared=10, k_ome=5,
@@ -107,17 +109,27 @@ atac_gene = load_atac_gene(d, args.root) if "BMTF" in use else {}
 d_gene = replace_views(d, atac_gene) if atac_gene else d
 
 
-# Dirichlet-multinomial splicing likelihood: SPLICE views carry junction counts and per-cluster 'other' columns
-# depth: encoder precision of SPLICE entries scaled by cluster read depth. Methods using their own data copy:
-DM, DM_DEP, DEP = "Partial VAE (DM splice)", "Partial VAE (DM splice + depth)", "Partial VAE (depth)"
+# Splicing views. TOPAZ ("Partial VAE" and its PPCA ablations) scales the encoder precision of SPLICE entries by
+# cluster read depth (add_splice_depth); "(no depth)" omits this, mean pooling has no precisions. "(DM splice)" uses
+# the Dirichlet-multinomial count likelihood without depth, "(DM splice + depth)" with it. "(depth)": earlier name
+# of the depth model in runs where "Partial VAE" had no depth weighting (tag splice).
+DM, DM_DEP, DEP, NODEP = ("Partial VAE (DM splice)", "Partial VAE (DM splice + depth)", "Partial VAE (depth)",
+                          "Partial VAE (no depth)")
+has_splice = "SPLICE" in d.ome
 d_dm = add_splice_counts(d, args.root) if {DM, DM_DEP} & set(use) else None
+d_dep = add_splice_depth(d, args.root) if has_splice and any(n.startswith("Partial VAE") for n in use) else None
 own_data = {}
-if DM in use:
-    own_data[DM] = d_dm
-if DM_DEP in use:
-    own_data[DM_DEP] = add_splice_depth(d_dm, args.root)
-if DEP in use:
-    own_data[DEP] = add_splice_depth(d, args.root)
+for name in use:
+    if not has_splice or not name.startswith("Partial VAE") or name in (NODEP, "Partial VAE (mean pool)"):
+        continue
+    if name == DM:
+        own_data[name] = d_dm
+    elif name == DM_DEP:
+        own_data[name] = add_splice_depth(d_dm, args.root)
+    elif name == "Partial VAE" and args.tag == "splice":  # earlier runs: no depth weighting
+        continue
+    else:
+        own_data[name] = d_dep
 
 
 def _slug(name):

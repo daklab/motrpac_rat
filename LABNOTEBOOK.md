@@ -201,3 +201,6 @@ Benchmark outputs (from 2026-11-13): scripts/04_benchmark_real.py now saves, per
 
 ### Depth-aware precision, effects (2 splits, 2026-11-14)
 Effect correlation SPLICE / TRNSCRPT / PROT / PHOSPHO: TOPAZ 0.098 / 0.214 / 0.188 / 0.183; TOPAZ + depth 0.098 / 0.237 / 0.190 / 0.185; TOPAZ-DM 0.092 / 0.225 / 0.173 / 0.162; TOPAZ-DM + depth 0.092 / 0.230 / 0.180 / 0.182. Depth weighting is neutral to slightly positive (largest change TRNSCRPT +0.02 for the Gaussian model). Per-run checkpoints and estimates saved for 14 of the 16 fits.
+
+### Main benchmark on the 85-view data (from 2026-11-17)
+The 85-view data (68 original + 17 SPLICE views) replaces the 68-view benchmark: the original views keep their held-out masks, so their results come from the same fits. Main TOPAZ = Gaussian likelihood on standardized PSI with depth-aware encoder precision (benchmark name "Partial VAE", tag main; scripts/03_fit_motrpac.py applies it whenever SPLICE views are present). Splicing ablations: "Partial VAE (no depth)" and "Partial VAE (DM splice + depth)" (likelihood swapped, depth kept). All methods of the earlier benchmark rerun with MAE and per-run outputs saved (results/queue_main); effects targets SPLICE, TRNSCRPT, PROT, PHOSPHO.

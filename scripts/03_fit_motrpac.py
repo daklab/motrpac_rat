@@ -46,6 +46,9 @@ C, cnames = contrast_matrix(d.covariate_names)
 coef = list(range(d.X.shape[1]))
 
 if args.model == "pvae":
+    if "SPLICE" in d.ome:  # encoder precision of intron usage ratios scaled by cluster read depth
+        from tmcfa.splice import add_splice_depth
+        d = add_splice_depth(d, args.root)
     m = fit_pvae(d, n_steps=args.steps, seed=args.seed, verbose=True, k_shared=10, k_ome=5, k_tissue=5, k_view=5,
                  pool="ppca")
     m.posterior(d)

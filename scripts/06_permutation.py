@@ -27,6 +27,9 @@ ap.add_argument("--out", default="results/fit_pvae/permutation_null.tsv")
 args = ap.parse_args()
 
 d = load_processed(args.root)
+if "SPLICE" in d.ome:  # depth-aware encoder precision of intron usage ratios, as in 03_fit_motrpac.py
+    from tmcfa.splice import add_splice_depth
+    d = add_splice_depth(d, args.root)
 rats = d.extra["rats"]
 C, cnames = contrast_matrix(d.covariate_names)
 Ct = torch.tensor(C, dtype=torch.float32 if args.model == "pvae" else torch.float64, device="cuda")

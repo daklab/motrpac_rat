@@ -17,6 +17,9 @@ warnings.filterwarnings("ignore")
 FIG = "paper/figures"
 R = "results"
 FIT = os.environ.get("FIT", "fit_pvae")
+DATA = os.environ.get("DATA", "data/processed_sel")  # processed data of the fit
+TAG = os.environ.get("TAG", "sel")  # benchmark tables results/real_{heldout,effects}_<TAG>.tsv
+SUFFIX = os.environ.get("SUFFIX", "")  # baseline full fits results/fit_{mofa,bidifac,bidifac_fixed}<SUFFIX>
 os.makedirs(FIG, exist_ok=True)
 TISSUE_ORDER = ["SKMGN", "SKMVL", "HEART", "LUNG", "LIVER", "KIDNEY", "WATSC", "BAT", "ADRNL", "SPLEEN", "SMLINT",
                 "COLON", "CORTEX", "HIPPOC", "HYPOTH", "BLOOD", "PLASMA", "VENACV", "OVARY", "TESTES"]
@@ -41,12 +44,12 @@ def tissue_cat(s):
 
 # ------------------------------------------------------------------ Fig 1b: data overview
 def fig_data():
-    ft = pd.read_csv("data/processed_sel/features.tsv.gz", sep="\t", low_memory=False)
+    ft = pd.read_csv(f"{DATA}/features.tsv.gz", sep="\t", low_memory=False)
     rows = []
     for v, sub in ft.groupby("view"):
         if sub.tissue.iloc[0] in ("TESTES", "OVARY"):
             continue
-        y = pd.read_parquet(f"data/processed_sel/Y_{v}.parquet")
+        y = pd.read_parquet(f"{DATA}/Y_{v}.parquet")
         rows.append(dict(view=v, ome=sub.ome.iloc[0], tissue=sub.tissue.iloc[0], p=len(sub),
                          n=int((y.notna().mean(1) > 0).sum())))
     df = pd.DataFrame(rows)
@@ -102,7 +105,7 @@ def fig_sim():
 
 # ------------------------------------------------------------------ Fig 3: real benchmarks
 def fig_real():
-    f = f"{R}/real_heldout_sel.tsv"
+    f = f"{R}/real_heldout_{TAG}.tsv"
     if os.path.exists(f):
         h = paper_methods(pd.read_csv(f, sep="\t"))  # drops the gene-level ATAC scoring reference for BMTF
         pooled = h.groupby(["method", "split"])["r2"].mean().rename("r2_pooled").reset_index()  # mean over views
@@ -133,7 +136,7 @@ def fig_real():
              + scale_color_manual(values=METHOD_COLORS, name="") + coord_cartesian(ylim=(-0.6, 0.8))
              + labs(x="", y="Held-out view R$^2$ (per view)") + theme_pub())
         save(b, "fig3b_real_heldout_ome", 7.0, 2.6)
-    f = f"{R}/real_effects_sel.tsv"
+    f = f"{R}/real_effects_{TAG}.tsv"
     if os.path.exists(f):
         e = paper_methods(pd.read_csv(f, sep="\t"))
         meths = [m for m in METHOD_ORDER if m in set(e["method"])]
@@ -203,8 +206,8 @@ def fig_partition():
     ep.to_csv(f"{R}/{FIT}/effect_partition_with_p.tsv", sep="\t", index=False)
 
     # model comparison: mean over the views of each ome of the variance fraction per block type
-    models = {"Partial VAE": "fit_pvae", "MOFA+": "fit_mofa", "BIDIFAC+\n(fixed)": "fit_bidifac_fixed",
-              "BIDIFAC+\n(search)": "fit_bidifac"}
+    models = {"Partial VAE": FIT, "MOFA+": f"fit_mofa{SUFFIX}", "BIDIFAC+\n(fixed)": f"fit_bidifac_fixed{SUFFIX}",
+              "BIDIFAC+\n(search)": f"fit_bidifac{SUFFIX}"}
     cmp = []
     for lab, fd in models.items():
         f = f"{R}/{fd}/variance_explained.tsv"

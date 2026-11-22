@@ -75,6 +75,14 @@ def methods():
         "Partial VAE (no dropout)": lambda x: fit_pvae(x, n_steps=args.pvae_steps, k_shared=10, k_ome=5, k_tissue=5,
                                                        k_view=5, pool="ppca", ppca_iters=None, view_drop=0.0,
                                                        elem_drop=0.0),
+        "Partial VAE (view ARD)": lambda x: fit_pvae(x, n_steps=args.pvae_steps, k_shared=10, k_ome=5, k_tissue=5,
+                                                     k_view=5, pool="ppca", ppca_iters=None, ard="view"),
+        "Partial VAE (tempered)": lambda x: fit_pvae(x, n_steps=args.pvae_steps, k_shared=10, k_ome=5, k_tissue=5,
+                                                     k_view=5, pool="ppca", ppca_iters=None, pool_temper=True),
+        "Partial VAE (PPCA + mean pool)": lambda x: fit_pvae(x, n_steps=args.pvae_steps, k_shared=10, k_ome=5,
+                                                             k_tissue=5, k_view=5, pool="ppca+mean", ppca_iters=None),
+        "Partial VAE (mean pool + view ARD)": lambda x: fit_pvae(x, n_steps=args.pvae_steps, k_shared=10, k_ome=5,
+                                                                k_tissue=5, k_view=5, pool="mean", ard="view"),
         "Partial VAE (mean pool)": lambda x: fit_pvae(x, n_steps=args.pvae_steps, k_shared=10, k_ome=5, k_tissue=5,
                                                       k_view=5, pool="mean"),
         "Partial VAE (DM splice)": lambda x: fit_pvae(x, n_steps=args.pvae_steps, k_shared=10, k_ome=5, k_tissue=5,
@@ -120,7 +128,7 @@ d_dm = add_splice_counts(d, args.root) if {DM, DM_DEP} & set(use) else None
 d_dep = add_splice_depth(d, args.root) if has_splice and any(n.startswith("Partial VAE") for n in use) else None
 own_data = {}
 for name in use:
-    if not has_splice or not name.startswith("Partial VAE") or name in (NODEP, "Partial VAE (mean pool)"):
+    if not has_splice or not name.startswith("Partial VAE") or name == NODEP or name.startswith("Partial VAE (mean pool"):
         continue
     if name == DM:
         own_data[name] = d_dm

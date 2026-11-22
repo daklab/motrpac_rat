@@ -19,6 +19,11 @@ standardized intron usage ratio; predictions are the expected ratios softmax_c(e
 Depth-aware precision (data.extra["depth"], either likelihood): the encoder precision of a count-derived entry is
 rho_ni = rho_i n_nc / (n_nc + c), with n_nc the reads of the entry's cluster c in sample n and a learned c > 0, so
 ratios from few reads contribute less to the pooled posterior.
+
+Options for heterogeneous views: ard="view" gives each view its own ARD precision per latent column (alpha_vk instead
+of one alpha_k shared by all views loading on k), so the loadings of a weak view on a shared or tissue factor can be
+shrunk without shrinking those of the other views. pool_temper=True multiplies the PPCA pooling weights of view v by
+a learned tau_v > 0 (initialized at 1). pool="ppca+mean" adds the PPCA and mean-pool summaries of each block.
 """
 import math
 
@@ -34,7 +39,7 @@ class PartialVAE(nn.Module):
     def __init__(self, data, k_shared=10, k_ome=5, k_tissue=5, k_view=3, d_emb=16, hidden=64, block_emb=8,
                  ard=True, decoder="linear", dec_hidden=64, pool="mean", n_heads=4,
                  ppca_lambda=1.0, frame_gamma=0.01, ppca_dim=16, ppca_iters=None, b_prior=0.0, dm_kappa_init=30.0,
-                 depth_c_init=10.0):
+                 depth_c_init=10.0, pool_temper=False):
         super().__init__()
         self.b_prior = b_prior  # precision of a N(0, 1 / b_prior) prior on B (non-intercept columns); 0 = flat
         self.bs = bs = BlockStructure(data.ome, data.tissue, k_shared, k_ome, k_tissue, k_view)
@@ -44,7 +49,7 @@ class PartialVAE(nn.Module):
         self.emb = nn.Parameter(0.1 * torch.randn(P, d_emb))
         self.h = nn.Sequential(nn.Linear(d_emb + 1, hidden), nn.ReLU(), nn.Linear(hidden, hidden), nn.ReLU())
         self.pool = pool
-        if pool == "ppca":
+        if pool in ("ppca", "ppca+mean"):
             self.ppca_b = nn.Linear(d_emb, ppca_dim, bias=False)  # b_i = phi_b(e_i)
             self.ppca_out = nn.Linear(ppca_dim, hidden)
             self.ppca_lambda, self.frame_gamma, self.ppca_iters = ppca_lambda, frame_gamma, ppca_iters
@@ -102,8 +107,14 @@ class PartialVAE(nn.Module):
         for v in range(V):
             self.register_buffer(f"cols{v}", bs.cols[v])
             self.register_buffer(f"vblk{v}", torch.tensor([self.block_names.index(bb[0]) for bb in bs.view_blocks[v]], dtype=torch.long))
-        if pool in ("ppca", "mean"):
+        if pool in ("ppca", "mean", "ppca+mean"):
             self._setup_chunks(data.p)
+        self.pool_temper = pool_temper
+        if pool_temper:
+            assert pool in ("ppca", "ppca+mean")
+            self.log_tau = nn.Parameter(torch.zeros(V))
+        if ard == "view":
+            self.register_buffer("alpha_v", torch.ones(V, bs.K))
         self._setup_dm(data.extra.get("dm") if data.extra else None, dm_kappa_init)
         self._setup_depth(data.extra.get("depth") if data.extra else None, depth_c_init)
 
@@ -113,7 +124,7 @@ class PartialVAE(nn.Module):
         self.has_depth = depth is not None and any(x is not None for x in depth)
         if not self.has_depth:
             return
-        assert self.pool == "ppca", "depth-aware precision is implemented for PPCA pooling"
+        assert self.pool in ("ppca", "ppca+mean"), "depth-aware precision is implemented for PPCA pooling"
         idx = [torch.arange(int(self.offsets[v]), int(self.offsets[v]) + x.shape[1]) for v, x in enumerate(depth)
                if x is not None]
         self.register_buffer("dep_idx", torch.cat(idx))  # global feature index of the depth-weighted columns
@@ -223,6 +234,8 @@ class PartialVAE(nn.Module):
             assert w.shape[0] == self.dep_n.shape[0], "depth weights are tied to the training samples"
             g = self.dep_n / (self.dep_n + self.log_depth_c.exp())
             w = w.index_copy(1, self.dep_idx, w[:, self.dep_idx] * g)
+        if self.pool_temper:
+            w = w * self.log_tau.exp()[self.view_of][None, :]
         ck = torch.utils.checkpoint.checkpoint
         nblk = len(self.block_names)
         tv = torch.zeros(N, V, d, device=Ycat.device, dtype=b.dtype)
@@ -269,7 +282,7 @@ class PartialVAE(nn.Module):
         return self.ppca_out(x)
 
     def frame_penalty(self):
-        if self.pool != "ppca" or self.frame_gamma == 0:
+        if self.pool not in ("ppca", "ppca+mean") or self.frame_gamma == 0:
             return 0.0
         b = self.ppca_b(self.emb)
         G, d = b.shape
@@ -287,6 +300,8 @@ class PartialVAE(nn.Module):
             cb = self._ppca_pool(Ycat, Mcat, rho)
         elif self.pool == "mean":
             cb = self._mean_pool(Ycat, Mcat, cnt, nb)
+        elif self.pool == "ppca+mean":
+            cb = self._ppca_pool(Ycat, Mcat, rho) + self._mean_pool(Ycat, Mcat, cnt, nb)
         else:
             s = torch.cat([Ycat[:, :, None], self.emb[None].expand(N, -1, -1)], -1)
             hs = self.h(s) * Mcat[:, :, None]  # (N, P, H)
@@ -392,7 +407,7 @@ class PartialVAE(nn.Module):
             if self.has_dm:
                 rec = rec - self.dm_loglik(yh[:, self.dm_idx], rows)
         rec = rec / n_samples
-        reg = 0.5 * sum((L_ ** 2 * self.alpha[getattr(self, f"cols{v}")][None, :]).sum() for v, L_ in enumerate(self.L))
+        reg = 0.5 * sum((L_ ** 2 * self.alpha_of(v)[None, :]).sum() for v, L_ in enumerate(self.L))
         reg = reg + 0.5 * self.b_prior * (self.B[:, 1:] ** 2).sum()
         reg = reg + self.frame_penalty()
         return rec + kl + reg, rec, kl
@@ -412,7 +427,17 @@ class PartialVAE(nn.Module):
         self.B.copy_(torch.linalg.solve(A, rhs))
 
     @torch.no_grad()
+    def alpha_of(self, v):
+        """ARD precisions of the latent columns of view v."""
+        c = getattr(self, f"cols{v}")
+        return self.alpha_v[v, c] if self.ard == "view" else self.alpha[c]
+
     def update_alpha(self, a0=1e-3, b0=1e-3):
+        if self.ard == "view":
+            for v, L_ in enumerate(self.L):
+                c = getattr(self, f"cols{v}")
+                self.alpha_v[v, c] = ((L_.shape[0] + 2 * a0) / ((L_ ** 2).sum(0) + 2 * b0)).clamp(max=1e6)
+            return
         K = self.alpha.shape[0]
         num = torch.zeros(K + 1, device=self.W.device)
         den = torch.zeros(K + 1, device=self.W.device)
@@ -524,7 +549,7 @@ class PVAEWrapper:
         Et[:, 1:, 1:] += torch.diag_embed(self.var[:, c])
         A = torch.einsum("np,nkl->pkl", Mnew, Et)
         b = (Mnew * Ynew).T @ Ef
-        reg = torch.cat([torch.full((1,), 1e-6, device=self.device), self.model.alpha[c]])
+        reg = torch.cat([torch.full((1,), 1e-6, device=self.device), self.model.alpha_of(v)])
         psi = torch.ones(Ynew.shape[1], device=self.device)
         for _ in range(n_iter):
             w = torch.linalg.solve(A + torch.diag_embed(psi[:, None] * reg[None, :]), b[:, :, None])[:, :, 0]

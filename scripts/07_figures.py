@@ -274,7 +274,8 @@ def fig_gsea():
     sub = hall[(hall["ome"] == "TRNSCRPT") & hall["component"].isin(["S", "T", "V"])].copy()
     if not sub.empty:
         nsig = sub.groupby("term")["fdr"].apply(lambda x: (x < 0.05).sum())
-        sub = sub[sub["term"].isin(nsig[nsig >= 12].index)].copy()
+        sub = sub[sub["term"].isin(nsig[nsig >= 9].index)].copy()
+    if not sub.empty:
         sub["Component"] = pd.Categorical(sub["component"].map(BLOCK_NAMES), categories=["Shared", "Tissue", "View"])
         p, n = _set_heatmap(sub, facet="Component")
         save(p, "fig6_camera_components", 7.0, max(2.5, 0.12 * n + 1.2))

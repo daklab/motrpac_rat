@@ -57,9 +57,9 @@ def paper_methods(df, col="method", extra=None):
 BLOCK_COLORS = {"Shared": "#2a78d6", "Ome": "#eb6834", "Tissue": "#1baf7a", "View": "#eda100", "Residual": "#d9d8d4"}
 BLOCK_NAMES = {"S": "Shared", "O": "Ome", "T": "Tissue", "V": "View"}
 DIVERGING = ("#2a78d6", "#f0efec", "#e34948")  # low, mid, high
-OME_LABELS = {"TRNSCRPT": "RNA", "PROT": "Protein", "PHOSPHO": "Phospho", "ACETYL": "Acetyl", "UBIQ": "Ubiquityl",
+OME_LABELS = {"TRNSCRPT": "RNA", "SPLICE": "Splicing", "PROT": "Protein", "PHOSPHO": "Phospho", "ACETYL": "Acetyl", "UBIQ": "Ubiquityl",
               "METAB": "Metabolite", "IMMUNO": "Immunoassay", "ATAC": "ATAC"}
-OME_ORDER = ["RNA", "ATAC", "Protein", "Phospho", "Acetyl", "Ubiquityl", "Metabolite", "Immunoassay"]
+OME_ORDER = ["RNA", "Splicing", "ATAC", "Protein", "Phospho", "Acetyl", "Ubiquityl", "Metabolite", "Immunoassay"]
 
 
 def theme_pub(base_size=8):

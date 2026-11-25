@@ -449,7 +449,7 @@ class PartialVAE(nn.Module):
         self.alpha.copy_(((num + 2 * a0) / (den + 2 * b0)).clamp(max=1e6))
 
 
-def fit_pvae(data, n_steps=3000, lr=5e-3, view_drop=0.2, elem_drop=0.2, device="cuda", seed=0, verbose=False,
+def fit_pvae(data, n_steps=3000, lr=5e-3, view_drop=0.5, elem_drop=0.2, device="cuda", seed=0, verbose=False,
              ard_every=50, b_update="final", b_every=10, dm_kappa_warmup=0.3, **kw):
     """B is fitted with the other parameters by Adam; it then stays far from its optimum given the encoder (which also
     takes X as input), and L B is a shrunk, distorted estimate of the training effects. b_update="final" sets B to its

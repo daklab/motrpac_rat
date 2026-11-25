@@ -227,3 +227,9 @@ Interpretive analyses moved to the 85-view fit (queued after the benchmark in re
 - Queued next (2026-11-23): view dropout 0.4 and 0.6 (default 0.2), so that training reconstructs whole missing views more often.
 - View dropout, 5 splits, mean per-view R² SPLICE / other / all 85 (MAE all 85): 0.2 (main) −0.038 / 0.155 / 0.116 (0.715); 0.4 −0.001 / 0.160 / 0.127 (0.712); 0.6 0.006 / 0.157 / 0.127 (0.713); BIDIFAC+ 0.029 / 0.140 / 0.118 (0.722); Convex 0.052 / 0.131 / 0.115 (0.730). View dropout 0.6 beats BIDIFAC+ on all 5 splits and is at least equal to the main model on all 5 (split 3: 0.119 vs 0.089); 0.4 beats BIDIFAC+ on 4 of 5. Training to reconstruct whole missing views more often is what the held-out task needs; pooling changes were not.
 - View dropout 0.5, 5 splits: R² SPLICE / other / all 85 = 0.002 / 0.163 / 0.131, MAE all 85 0.711; best of 0.2/0.4/0.5/0.6 on R² and MAE, beats both the main model and BIDIFAC+ on every split (0.130, 0.133, 0.133, 0.114, 0.143).
+
+### View dropout 0.5 as TOPAZ default (2026-11-25)
+- fit_pvae default view_drop 0.2 -> 0.5 (best of 0.2/0.4/0.5/0.6 on the 85-view held-out task). Earlier TOPAZ outputs archived: results/fit_pvae_main_vd02, results/real_{heldout,effects}_main_vd02.tsv, results/runs/main_vd02.
+- Held-out "Partial VAE" rows in the main table are the 5 "view drop 0.5" runs from tag pool (identical configuration). "No dropout" is unchanged (view_drop = 0). Comparators unchanged.
+- Rerun queued (results/queue_vd05): full fit, held-out for no depth / DM + depth / mean pool, effects for TOPAZ / no depth / DM + depth, permutation test, GSEA null, GSEA, CAMERA (observed, shuffled, by sex), figures.
+- Machine went down 2026-11-25 03:42 while idle (no kernel panic, OOM or GPU error logged; likely power loss or hardware hang). No runs were in progress.

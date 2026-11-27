@@ -69,6 +69,7 @@ class PartialVAE(nn.Module):
             for b in bs.view_blocks[v]:
                 memb[self.block_names.index(b[0])][v] = 1
         self.register_buffer("memb", memb)
+        self.register_buffer("is_vblk", torch.tensor([b[1] == "V" for b in bs.blocks], dtype=torch.float32))
         self.block_emb = nn.Parameter(0.1 * torch.randn(len(bs.blocks), block_emb))
         kmax = max(b[3] for b in bs.blocks)
         self.kmax = kmax
@@ -213,7 +214,7 @@ class PartialVAE(nn.Module):
         return [self.W[self.offsets[v]:self.offsets[v + 1], :len(getattr(self, f"cols{v}"))] for v in range(len(self.p))]
 
     # -------------------------------------------------------------- encoder
-    def _ppca_pool(self, Ycat, Mcat, rho=None):
+    def _ppca_pool(self, Ycat, Mcat, rho=None, memb_n=None):
         """PPCA-inspired missingness-aware aggregation: posterior mean of a local latent state per block,
         h_nb = P_nb^-1 t_nb, P_nb = lambda I + sum_{observed i in views of b} rho_i b_i b_i^T, t_nb = sum rho_i b_i y_i.
         ppca_iters=None: exact solve; k >= 0: k steps of diagonally preconditioned conjugate gradient (matrix-free),
@@ -244,15 +245,19 @@ class PartialVAE(nn.Module):
             wc, bc = w[:, s_:e_], b[s_:e_]
             tv[:, v] += (wc * Ycat[:, s_:e_]) @ bc
             Dv[:, v] += wc @ (bc ** 2)
-        tb = torch.einsum("bv,nvd->nbd", self.memb, tv)
+        tb = (torch.einsum("bv,nvd->nbd", self.memb, tv) if memb_n is None
+              else torch.einsum("nbv,nvd->nbd", memb_n, tv))
         if self.ppca_iters is None:
             def pchunk(wc, bc):
                 return wc @ (bc[:, :, None] * bc[:, None, :]).reshape(-1, d * d)
             Pv = torch.zeros(N, V, d * d, device=Ycat.device, dtype=b.dtype)
             for v, s_, e_ in self.chunks:
                 Pv[:, v] += ck(pchunk, w[:, s_:e_], b[s_:e_], use_reentrant=False)
-            Pb = torch.einsum("bv,nvde->nbde", self.memb, Pv.view(N, V, d, d)) + lam * torch.eye(d, device=Ycat.device)
+            Pv = Pv.view(N, V, d, d)
+            Pb = (torch.einsum("bv,nvde->nbde", self.memb, Pv) if memb_n is None
+                  else torch.einsum("nbv,nvde->nbde", memb_n, Pv)) + lam * torch.eye(d, device=Ycat.device)
             return self.ppca_out(torch.linalg.solve(Pb, tb[..., None])[..., 0])
+        assert memb_n is None, "view_keep is implemented for the exact PPCA solve"
         Db = torch.einsum("bv,nvd->nbd", self.memb, Dv) + lam  # diagonal preconditioner
         vblk = self.view_blocks_idx
 
@@ -288,21 +293,30 @@ class PartialVAE(nn.Module):
         G, d = b.shape
         return self.frame_gamma * ((b.T @ b / G - torch.eye(d, device=b.device) / d) ** 2).sum()
 
-    def encode(self, Ycat, Mcat, X, rho=None, prior=None):
+    def encode(self, Ycat, Mcat, X, rho=None, prior=None, view_keep=None):
         """q(f | y_obs) = N(mean, diag exp(logv)). rho: feature precisions for PPCA pooling (default: own decoder);
-        prior: prior mean of f (default X B^T), used for blocks with no observed view."""
+        prior: prior mean of f (default X B^T), used for blocks with no observed view. view_keep (N x V, 0/1): views
+        hidden from the shared, ome and tissue blocks but still seen by their own view block (training-time view
+        dropout that leaves view-specific factors identifiable)."""
         N, P = Ycat.shape
         V = len(self.p)
         cnt = torch.zeros(N, V, device=Ycat.device).index_add_(1, self.view_of, Mcat)
         vobs = (cnt > 0).float()
-        nb = torch.einsum("bv,nv->nb", self.memb, vobs)
-        if self.pool == "ppca":
-            cb = self._ppca_pool(Ycat, Mcat, rho)
-        elif self.pool == "mean":
-            cb = self._mean_pool(Ycat, Mcat, cnt, nb)
-        elif self.pool == "ppca+mean":
-            cb = self._ppca_pool(Ycat, Mcat, rho) + self._mean_pool(Ycat, Mcat, cnt, nb)
+        memb_n = None
+        if view_keep is None:
+            nb = torch.einsum("bv,nv->nb", self.memb, vobs)
         else:
+            iv = self.is_vblk[None, :, None]
+            memb_n = self.memb[None] * (iv + (1 - iv) * view_keep[:, None, :])
+            nb = torch.einsum("nbv,nv->nb", memb_n, vobs)
+        if self.pool == "ppca":
+            cb = self._ppca_pool(Ycat, Mcat, rho, memb_n)
+        elif self.pool == "mean":
+            cb = self._mean_pool(Ycat, Mcat, cnt, nb, memb_n)
+        elif self.pool == "ppca+mean":
+            cb = self._ppca_pool(Ycat, Mcat, rho, memb_n) + self._mean_pool(Ycat, Mcat, cnt, nb, memb_n)
+        else:
+            assert view_keep is None, "view_keep is implemented for PPCA and mean pooling"
             s = torch.cat([Ycat[:, :, None], self.emb[None].expand(N, -1, -1)], -1)
             hs = self.h(s) * Mcat[:, :, None]  # (N, P, H)
             H = hs.shape[-1]
@@ -325,7 +339,7 @@ class PartialVAE(nn.Module):
         logv = blk_obs * logv
         return mean, logv
 
-    def _mean_pool(self, Ycat, Mcat, cnt, nb):
+    def _mean_pool(self, Ycat, Mcat, cnt, nb, memb_n=None):
         """Average of h([y, e]) over observed elements of each view, then over the views of each block. Summed over
         view/feature chunks with recomputation in the backward pass, so the (N, P, H) embeddings are never stored."""
         N, V = Ycat.shape[0], len(self.p)
@@ -339,7 +353,7 @@ class PartialVAE(nn.Module):
             sums[v] = sums[v] + torch.utils.checkpoint.checkpoint(chunk_sum, Ycat[:, s_:e_], Mcat[:, s_:e_],
                                                                   self.emb[s_:e_], use_reentrant=False)
         cv = torch.stack(sums, 1) / cnt.clamp(min=1)[:, :, None]  # (N, V, H)
-        cb = torch.einsum("bv,nvh->nbh", self.memb, cv)
+        cb = torch.einsum("bv,nvh->nbh", self.memb, cv) if memb_n is None else torch.einsum("nbv,nvh->nbh", memb_n, cv)
         return cb / nb.clamp(min=1)[:, :, None]
 
     def _attention_pool(self, hs, Mcat, vobs):
@@ -390,8 +404,8 @@ class PartialVAE(nn.Module):
         y = self.decode_cat(f)
         return [y[:, self.offsets[v]:self.offsets[v + 1]] for v in range(len(self.p))]
 
-    def elbo(self, Ycat, Mcat, X, Ycat_in, Mcat_in, n_samples=1):
-        mean, logv = self.encode(Ycat_in, Mcat_in, X)
+    def elbo(self, Ycat, Mcat, X, Ycat_in, Mcat_in, n_samples=1, view_keep=None):
+        mean, logv = self.encode(Ycat_in, Mcat_in, X, view_keep=view_keep)
         prior = X @ self.B.T
         kl = 0.5 * ((logv.exp() + (mean - prior) ** 2) - 1 - logv).sum()
         rec = 0.0
@@ -450,14 +464,16 @@ class PartialVAE(nn.Module):
 
 
 def fit_pvae(data, n_steps=3000, lr=5e-3, view_drop=0.5, elem_drop=0.2, device="cuda", seed=0, verbose=False,
-             ard_every=50, b_update="final", b_every=10, dm_kappa_warmup=0.3, **kw):
+             ard_every=50, b_update="final", b_every=10, dm_kappa_warmup=0.3, own_view=False, **kw):
     """B is fitted with the other parameters by Adam; it then stays far from its optimum given the encoder (which also
     takes X as input), and L B is a shrunk, distorted estimate of the training effects. b_update="final" sets B to its
     closed form given the trained encoder (update_B) after the last step; "grad" keeps the Adam estimate; "iter" sets
     B in closed form every b_every steps (B not trained by Adam). With a flat prior on B (b_prior = 0), "iter" drifts
     until the factors are explained by X alone: the scale of the group effect L B moves into the unpenalized B while
     the ARD prior shrinks L. Count views: the cluster concentrations stay at their initial value (dm_kappa_init) for
-    the first dm_kappa_warmup fraction of the steps, then are learned."""
+    the first dm_kappa_warmup fraction of the steps, then are learned. own_view=True: view dropout hides a view from
+    the shared, ome and tissue blocks only; its own view block still sees it, so the reconstruction of a dropped view
+    does not penalize its view-specific loadings."""
     torch.manual_seed(seed)
     d = data.to(device)
     model = PartialVAE(d, **kw).to(device)
@@ -472,9 +488,13 @@ def fit_pvae(data, n_steps=3000, lr=5e-3, view_drop=0.5, elem_drop=0.2, device="
     for step in range(n_steps):
         # partial-VAE style artificial missingness on the encoder input
         keep_view = (torch.rand(d.N, d.V, device=device) > view_drop).float()
-        keep = keep_view[:, view_of] * (torch.rand_like(Mcat) > elem_drop).float()
-        Min = Mcat * keep
-        loss, rec, kl = model.elbo(Ycat, Mcat, d.X, Ycat * Min, Min)
+        keep_elem = (torch.rand_like(Mcat) > elem_drop).float()
+        if own_view:  # dropped views stay visible to their own view block
+            Min = Mcat * keep_elem
+            loss, rec, kl = model.elbo(Ycat, Mcat, d.X, Ycat * Min, Min, view_keep=keep_view)
+        else:
+            Min = Mcat * keep_view[:, view_of] * keep_elem
+            loss, rec, kl = model.elbo(Ycat, Mcat, d.X, Ycat * Min, Min)
         opt.zero_grad()
         loss.backward()
         if model.has_dm and step < dm_kappa_warmup * n_steps:

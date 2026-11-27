@@ -37,6 +37,7 @@ ap.add_argument("--full", default="data/processed/full", help="all measured feat
 ap.add_argument("--out", default="results/fit_pvae")
 ap.add_argument("--steps", type=int, default=3000)
 ap.add_argument("--seed", type=int, default=0)
+ap.add_argument("--own_view", action="store_true", help="view dropout hides a view only from the cross-view blocks")
 args = ap.parse_args()
 OUT = args.out
 os.makedirs(OUT, exist_ok=True)
@@ -50,7 +51,7 @@ if args.model == "pvae":
         from tmcfa.splice import add_splice_depth
         d = add_splice_depth(d, args.root)
     m = fit_pvae(d, n_steps=args.steps, seed=args.seed, verbose=True, k_shared=10, k_ome=5, k_tissue=5, k_view=5,
-                 pool="ppca")
+                 pool="ppca", own_view=args.own_view)
     m.posterior(d)
     Ct = torch.tensor(C, dtype=torch.float32, device="cuda")
 elif args.model == "mofa":

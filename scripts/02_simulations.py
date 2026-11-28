@@ -111,6 +111,12 @@ for s in settings:
             record("Partial VAE", s, seed, pv.block_components(dtr), pv.predict(dtr), pv.effects(all_coef),
                    time.time() - t0, data, truth, tr, te)
 
+        if not key("Partial VAE (mean pool)"):
+            t0 = time.time()
+            pv = fit_pvae(dtr, n_steps=4000, k_shared=6, k_ome=3, k_tissue=3, k_view=3, seed=seed, pool="mean")
+            record("Partial VAE (mean pool)", s, seed, pv.block_components(dtr), pv.predict(dtr), pv.effects(all_coef),
+                   time.time() - t0, data, truth, tr, te)
+
         if not key("Hierarchical VAE"):
             t0 = time.time()
             q = view_ranks(dtr)

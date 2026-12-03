@@ -94,6 +94,8 @@ def methods():
                                                           view_drop=0.6),
         "Partial VAE (own view)": lambda x: fit_pvae(x, n_steps=args.pvae_steps, k_shared=10, k_ome=5, k_tissue=5,
                                                      k_view=5, pool="ppca", ppca_iters=None, own_view=True),
+        "Partial VAE (Laplace)": lambda x: fit_pvae(x, n_steps=args.pvae_steps, k_shared=10, k_ome=5, k_tissue=5,
+                                                    k_view=5, pool="ppca", ppca_iters=None, lik="laplace"),
         "Partial VAE (mean pool)": lambda x: fit_pvae(x, n_steps=args.pvae_steps, k_shared=10, k_ome=5, k_tissue=5,
                                                       k_view=5, pool="mean"),
         "Partial VAE (DM splice)": lambda x: fit_pvae(x, n_steps=args.pvae_steps, k_shared=10, k_ome=5, k_tissue=5,

@@ -242,3 +242,6 @@ Interpretive analyses moved to the 85-view fit (queued after the benchmark in re
 
 ### Simulations at view dropout 0.5 (2026-11-28)
 Reran the 24 TOPAZ simulation fits (default and mean pool) at view dropout 0.5 (old rows in results/simulations_vd02.tsv). Held-out R² at noise 0.5/1: 0.70/0.55 (was 0.73/0.58; TOPAZ-EM 0.74/0.58). Effects 0.87 (was 0.88; EM 0.90). Block errors S/O/T/V at noise 0.5: 0.15/0.28/0.45/0.64 (was 0.11/0.14/0.28/0.32; EM 0.22/0.39/0.36/0.38), so the higher dropout rate costs view and tissue block recovery in data simulated from the model. Mean pool 0.57. Nonlinear 0.44 (EM 0.49). Paper simulation paragraph, abstract and discussion updated: TOPAZ is now "nearly as accurate as exact EM"; the better block separation is stated only for dropout 0.2.
+
+### Laplace likelihood option (2026-12-03)
+`PartialVAE(lik="laplace")`: continuous features use a Laplace likelihood with per-feature scale b_i (log_psi = log b_i); PPCA pooling uses the matching precision 1/(2 b_i^2). Count (DM) features unchanged. Motivation: robustness to outlying elements. Benchmark method "Partial VAE (Laplace)" queued on the 5 held-out splits (tag pool), otherwise identical to the default (view dropout 0.5).

@@ -24,6 +24,9 @@ Options for heterogeneous views: ard="view" gives each view its own ARD precisio
 of one alpha_k shared by all views loading on k), so the loadings of a weak view on a shared or tissue factor can be
 shrunk without shrinking those of the other views. pool_temper=True multiplies the PPCA pooling weights of view v by
 a learned tau_v > 0 (initialized at 1). pool="ppca+mean" adds the PPCA and mean-pool summaries of each block.
+
+lik="laplace": continuous features follow a Laplace with location y_hat and per-feature scale b_i (log_psi = log b_i)
+instead of a Gaussian; PPCA pooling uses the matching precision 1 / (2 b_i^2), so the encoder is unchanged.
 """
 import math
 
@@ -39,8 +42,10 @@ class PartialVAE(nn.Module):
     def __init__(self, data, k_shared=10, k_ome=5, k_tissue=5, k_view=3, d_emb=16, hidden=64, block_emb=8,
                  ard=True, decoder="linear", dec_hidden=64, pool="mean", n_heads=4,
                  ppca_lambda=1.0, frame_gamma=0.01, ppca_dim=16, ppca_iters=None, b_prior=0.0, dm_kappa_init=30.0,
-                 depth_c_init=10.0, pool_temper=False):
+                 depth_c_init=10.0, pool_temper=False, lik="gaussian"):
         super().__init__()
+        assert lik in ("gaussian", "laplace")
+        self.lik = lik  # continuous features: Gaussian (log_psi = log variance) or Laplace (log_psi = log scale)
         self.b_prior = b_prior  # precision of a N(0, 1 / b_prior) prior on B (non-intercept columns); 0 = flat
         self.bs = bs = BlockStructure(data.ome, data.tissue, k_shared, k_ome, k_tissue, k_view)
         self.p = data.p
@@ -230,6 +235,8 @@ class PartialVAE(nn.Module):
             # precision is a free parameter trained through the encoder
             lp = torch.where(self.is_dm, self.log_psi, self.log_psi.detach())
             rho = torch.exp(-lp)
+            if self.lik == "laplace":  # precision 1 / (2 b^2) of a Laplace with scale b (count features unchanged)
+                rho = torch.where(self.is_dm, rho, 0.5 * rho ** 2)
         w = Mcat * rho[None, :]
         if self.has_depth:  # rho_ni = rho_i n_ni / (n_ni + c)
             assert w.shape[0] == self.dep_n.shape[0], "depth weights are tied to the training samples"
@@ -417,7 +424,10 @@ class PartialVAE(nn.Module):
             f = mean + torch.randn_like(mean) * (0.5 * logv).exp()
             yh = self.decode_cat(f, raw=True)
             Mg = Mcat * (~self.is_dm).float()[None]
-            rec = rec + 0.5 * (Mg * ((Ycat - yh) ** 2 * torch.exp(-lp) + lp + math.log(2 * math.pi))).sum()
+            if self.lik == "laplace":
+                rec = rec + (Mg * ((Ycat - yh).abs() * torch.exp(-lp) + lp + math.log(2))).sum()
+            else:
+                rec = rec + 0.5 * (Mg * ((Ycat - yh) ** 2 * torch.exp(-lp) + lp + math.log(2 * math.pi))).sum()
             if self.has_dm:
                 rec = rec - self.dm_loglik(yh[:, self.dm_idx], rows)
         rec = rec / n_samples

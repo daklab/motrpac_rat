@@ -245,3 +245,4 @@ Reran the 24 TOPAZ simulation fits (default and mean pool) at view dropout 0.5 (
 
 ### Laplace likelihood option (2026-12-03)
 `PartialVAE(lik="laplace")`: continuous features use a Laplace likelihood with per-feature scale b_i (log_psi = log b_i); PPCA pooling uses the matching precision 1/(2 b_i^2). Count (DM) features unchanged. Motivation: robustness to outlying elements. Benchmark method "Partial VAE (Laplace)" queued on the 5 held-out splits (tag pool), otherwise identical to the default (view dropout 0.5).
+`lik="t"`: Student-t with per-feature scale s_i and per-view degrees of freedom nu_v = 2 + exp(.) (learned, init 4); PPCA pooling precision (nu_v - 2)/(nu_v s_i^2). "Partial VAE (Student-t)" queued after the Laplace run.

@@ -27,6 +27,8 @@ a learned tau_v > 0 (initialized at 1). pool="ppca+mean" adds the PPCA and mean-
 
 lik="laplace": continuous features follow a Laplace with location y_hat and per-feature scale b_i (log_psi = log b_i)
 instead of a Gaussian; PPCA pooling uses the matching precision 1 / (2 b_i^2), so the encoder is unchanged.
+lik="t": Student-t with per-feature scale s_i (log_psi = log s_i) and per-view degrees of freedom nu_v > 2 (learned,
+initialized at 4); PPCA pooling uses the precision (nu_v - 2) / (nu_v s_i^2).
 """
 import math
 
@@ -44,7 +46,7 @@ class PartialVAE(nn.Module):
                  ppca_lambda=1.0, frame_gamma=0.01, ppca_dim=16, ppca_iters=None, b_prior=0.0, dm_kappa_init=30.0,
                  depth_c_init=10.0, pool_temper=False, lik="gaussian"):
         super().__init__()
-        assert lik in ("gaussian", "laplace")
+        assert lik in ("gaussian", "laplace", "t")
         self.lik = lik  # continuous features: Gaussian (log_psi = log variance) or Laplace (log_psi = log scale)
         self.b_prior = b_prior  # precision of a N(0, 1 / b_prior) prior on B (non-intercept columns); 0 = flat
         self.bs = bs = BlockStructure(data.ome, data.tissue, k_shared, k_ome, k_tissue, k_view)
@@ -96,6 +98,8 @@ class PartialVAE(nn.Module):
         self.W = nn.Parameter(0.1 * torch.randn(P, kc))  # padded entries are unused (sliced out in L)
         self.mu = nn.Parameter(torch.zeros(P))
         self.log_psi = nn.Parameter(torch.zeros(P))
+        if lik == "t":  # Student-t degrees of freedom per view, nu_v = 2 + exp(log_nu2), initialized at 4
+            self.log_nu2 = nn.Parameter(torch.full((V,), math.log(2.0)))
         # latent k -> (block index, position within block)
         blk_k = torch.zeros(bs.K, dtype=torch.long)
         pos_k = torch.zeros(bs.K, dtype=torch.long)
@@ -237,6 +241,9 @@ class PartialVAE(nn.Module):
             rho = torch.exp(-lp)
             if self.lik == "laplace":  # precision 1 / (2 b^2) of a Laplace with scale b (count features unchanged)
                 rho = torch.where(self.is_dm, rho, 0.5 * rho ** 2)
+            elif self.lik == "t":  # precision (nu - 2) / (nu s^2) of a Student-t with scale s
+                nu = 2 + self.log_nu2.detach().exp()[self.view_of]
+                rho = torch.where(self.is_dm, rho, rho ** 2 * (nu - 2) / nu)
         w = Mcat * rho[None, :]
         if self.has_depth:  # rho_ni = rho_i n_ni / (n_ni + c)
             assert w.shape[0] == self.dep_n.shape[0], "depth weights are tied to the training samples"
@@ -426,6 +433,10 @@ class PartialVAE(nn.Module):
             Mg = Mcat * (~self.is_dm).float()[None]
             if self.lik == "laplace":
                 rec = rec + (Mg * ((Ycat - yh).abs() * torch.exp(-lp) + lp + math.log(2))).sum()
+            elif self.lik == "t":
+                nu = 2 + self.log_nu2.exp()[self.view_of][None, :]
+                c = torch.lgamma(nu / 2) - torch.lgamma((nu + 1) / 2) + 0.5 * torch.log(nu * math.pi)
+                rec = rec + (Mg * (c + lp + 0.5 * (nu + 1) * torch.log1p((Ycat - yh) ** 2 * torch.exp(-2 * lp) / nu))).sum()
             else:
                 rec = rec + 0.5 * (Mg * ((Ycat - yh) ** 2 * torch.exp(-lp) + lp + math.log(2 * math.pi))).sum()
             if self.has_dm:

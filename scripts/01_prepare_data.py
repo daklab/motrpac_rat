@@ -156,8 +156,13 @@ for flat, ome in [("METAB_NORM_DATA_FLAT", "METAB"), ("IMMUNO_NORM_DATA_FLAT", "
     for tissue, sub in df.groupby("tissue"):
         add_view(ome, tissue, to_matrix(sub, by_vial=False), None)
 
-atac_annot = rr(f"{X}/ATAC_FEATURE_ANNOT.rda").set_index("feature_ID")
-for f in sorted(os.listdir(X)):
+# full ATAC data come from the package's external bucket; skipped when not downloaded
+HAS_ATAC = os.path.exists(f"{X}/ATAC_FEATURE_ANNOT.rda")
+if not HAS_ATAC:
+    print("no ATAC extdata found; ATAC views skipped", flush=True)
+atac_annot = (rr(f"{X}/ATAC_FEATURE_ANNOT.rda").set_index("feature_ID") if HAS_ATAC
+              else pd.DataFrame(columns=["ensembl_gene", "custom_annotation"]))
+for f in (sorted(os.listdir(X)) if HAS_ATAC else []):
     m = re.match(r"ATAC_([A-Z]+)_NORM_DATA\.rda", f)
     if not m:
         continue

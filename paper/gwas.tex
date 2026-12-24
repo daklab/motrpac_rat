@@ -1,0 +1,178 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage[sc]{mathpazo}
+\linespread{1.05}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage[labelfont=bf]{caption}
+\usepackage[numbers,sort&compress,super]{natbib}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,citecolor=blue!50!black]{hyperref}
+\graphicspath{{figures/}}
+\DeclareMathOperator{\sign}{sign}
+\newcommand{\R}{\mathbb{R}}
+
+\title{Endurance-training effects in rat tissues and human complex-trait genetics}
+\author{David A. Knowles\thanks{New York Genome Center; Columbia University. Draft prepared with assistance from Claude (Anthropic).}}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We asked whether genes whose expression responds to 8 weeks of endurance training in rat tissues are enriched for human trait genes that act through expression in the matching human tissue, and whether training moves their expression in the direction that human genetics links to lower disease risk. We mapped TOPAZ training effects and published per-gene differential analysis from the MoTrPAC PASS1B study onto human one-to-one orthologs and compared them with GTEx v8 colocalization (ENLOC, coloc) and S-PrediXcan results for 87 traits. Trait genes have slightly larger training effects than other genes, but a gene's communality (the fraction of its variance shared with other features) explains most of this, and the remainder is not consistent across trait-gene definitions or specific to the matched tissue. No trait shows a significant direction of training effects after multiple-testing correction. The most promising leads are (i) cardiometabolic trait genes with strong training effects under both TOPAZ and the differential analysis, of which 10 of 14 move in the protective direction, led by \emph{NOS3} in skeletal muscle; (ii) training up-regulation of HDL-raising genes (\emph{FADS1}, \emph{PLTP}, \emph{LPL}); and (iii) enrichment of colocalized genes among kidney training effects. Each is suggestive and needs replication.
+\end{abstract}
+
+\section{Background}
+MoTrPAC measured the multi-omic response to 1, 2, 4 and 8 weeks of endurance training in blood and 18 solid tissues of male and female rats\cite{motrpac2024}. Vetr et al.\cite{vetr2024} related the 8-week differentially expressed genes to human complex traits through S-PrediXcan, S-LDSC and expression-mediated heritability, and found weak enrichment with no frequentist test significant at a family-wise error rate of 0.05. Here we ask the same question with two changes: training effects from TOPAZ, which shares information across tissues and omes and projects effects onto all measured genes, and trait genes defined by eQTL colocalization in the GTEx tissue matched to each rat tissue, which ties the genetic evidence to expression in that tissue.
+
+\section{Methods}
+
+\paragraph{Training effects.} TOPAZ was fitted to the PASS1B data from the public MoTrPAC data release (71 animals, 60 views: RNA, protein, phosphorylation, acetylation, ubiquitylation, metabolomics and immunoassay; 343{,}525 features after communality selection). The full ATAC-seq data and splicing views were not included, so this fit differs from the 85-view fit in the main text. All measured RNA features of a tissue were projected onto the factor posterior. For gene $g$ in rat tissue $t$, the training effect is $e_{gt} = \boldsymbol{\lambda}_{gt}^\top \boldsymbol{\beta}_t$, where $\boldsymbol{\lambda}_{gt} \in \R^{K_t}$ are the projected loadings of the gene on the $K_t$ factors of its view and $\boldsymbol{\beta}_t \in \R^{K_t}$ is the 8-week effect on those factors averaged over sexes, in units of the gene's standard deviation. Restricting $\boldsymbol{\lambda}_{gt}$ to the shared, ome, tissue or view-specific factors gives the effect through each block type. The communality of a gene is $h_{gt} = 1 - \psi_{gt}$, where $\psi_{gt}$ is its projected noise variance. As baselines we used the published differential analysis (DA): the 8-week z-score averaged over sexes, $(z^{F}_{gt} + z^{M}_{gt})/\sqrt{2}$, and the MoTrPAC training-regulation FDR, which tests a response at any time point. Rat genes were mapped to human genes through one-to-one orthologs (14{,}319 genes, 208{,}444 gene--tissue pairs across 17 tissues).
+
+\paragraph{Human genetics.} We used the GTEx v8 GWAS integration results\cite{gtex2020,barbeira2021} for 87 traits with harmonized and imputed European-ancestry summary statistics. These comprise ENLOC regional colocalization probabilities (rcp)\cite{wen2017enloc}, coloc posterior probabilities of a shared causal variant (PP4)\cite{giambartolomei2014} computed with ENLOC-derived priors, and S-PrediXcan z-scores with MASHR expression models\cite{barbeira2018}, where $z_{gk\tau} > 0$ means higher genetically predicted expression of gene $g$ in GTEx tissue $\tau$ increases trait $k$. Each rat tissue was mapped to one GTEx tissue $\tau(t)$ (Table~\ref{tab:tissues}). The trait genes $C_{k\tau}$ were defined three ways: rcp $> 0.5$, PP4 $> 0.5$ (both within the universe of genes tested by ENLOC at a GWAS locus in tissue $\tau$), or $|z_{gk\tau}| > 4.5$ (within the genes with an expression model). The union over traits is $C_\tau = \bigcup_k C_{k\tau}$.
+
+\begin{table}[t]
+\centering
+\caption{Rat tissues and the GTEx v8 tissue used for each. Brown adipose tissue and vena cava have no GTEx counterpart, so the closest available tissue was used.}
+\label{tab:tissues}
+\small
+\begin{tabular}{ll}
+\toprule
+Rat & GTEx \\
+\midrule
+Gastrocnemius, vastus lateralis & Muscle\_Skeletal \\
+Heart & Heart\_Left\_Ventricle \\
+Liver & Liver \\
+Lung & Lung \\
+Kidney & Kidney\_Cortex \\
+Adrenal & Adrenal\_Gland \\
+Spleen & Spleen \\
+Brown adipose & Adipose\_Visceral\_Omentum \\
+Subcutaneous white adipose & Adipose\_Subcutaneous \\
+Vena cava & Artery\_Aorta \\
+Colon & Colon\_Transverse \\
+Small intestine & Small\_Intestine\_Terminal\_Ileum \\
+Cortex & Brain\_Cortex \\
+Hippocampus & Brain\_Hippocampus \\
+Hypothalamus & Brain\_Hypothalamus \\
+Blood & Whole\_Blood \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Enrichment.} For each rat tissue $t$ we computed the area under the ROC curve (AUC) of $|e_{gt}|$ for distinguishing the genes in $C_{\tau(t)}$ from the other genes of the universe, with a Mann--Whitney p-value, and combined tissues by Stouffer's method. Because tissues share genes, the combined z-scores are approximate. To ask whether the training effect adds to a gene's general participation in co-variation, we fitted for each tissue the logistic regression
+\begin{equation}
+\operatorname{logit} P(g \in C_{\tau(t)}) = a_0 + a_1 \rho_t(|e_{gt}|) + a_2 \rho_t(h_{gt}),
+\end{equation}
+where $\rho_t(\cdot)$ is the rank among the genes of tissue $t$ divided by their number, and report the Wald z-score of $a_1$. As a tissue-matching control, the AUC was computed for every pair of the 17 rat tissues and 17 GTEx tissues.
+
+\paragraph{Direction.} Let $P_k$ be the set of (gene, rat tissue) pairs with $g \in C_{k\tau(t)}$ and a measured effect, and $r_{gt} = 2\rho_t(e_{gt}) - 1 \in (-1, 1]$ the signed rank of the training effect. The concordance statistic for trait $k$ is
+\begin{equation}
+S_k = \frac{1}{|P_k|} \sum_{(g,t) \in P_k} r_{gt} \sign(z_{gk\tau(t)}),
+\end{equation}
+which is positive when training changes expression in the same direction as genetic variants that raise the trait. The null distribution was obtained from 5000 permutations of gene labels in the gene $\times$ tissue matrix of $r_{gt}$, applied jointly to all tissues to keep the correlation of a gene's effects across tissues. For a pooled cardiometabolic test, the signs of 12 traits (coronary artery disease, type 2 diabetes, BMI, body fat percentage, LDL cholesterol, IDL triglycerides, fasting glucose and insulin, hypertension, high cholesterol, heart attack, and HDL cholesterol with its sign reversed) were oriented so that a positive $z$ is adverse, so a negative pooled $S$ means training moves expression in the protective direction. With S-PrediXcan trait genes, neighbouring genes share GWAS signal and their z-scores are correlated, which the gene-label permutation does not model, so these p-values are anti-conservative.
+
+\section{Results}
+
+\subsection{Trait genes have slightly larger training effects, mostly explained by communality}
+Colocalized genes (rcp $> 0.5$) numbered 40 (kidney) to 553 (blood) per tissue, and S-PrediXcan trait genes 1{,}471 to 2{,}262. With ENLOC trait genes, the mean AUC of the TOPAZ effect over matched tissues was 0.521 (Stouffer $z = 4.1$, Table~\ref{tab:enrich}, Fig.~\ref{fig:enrich}). Communality alone gave the same AUC (0.521, $z = 5.4$): colocalized genes are more variable and more co-regulated than other genes at the same loci, and TOPAZ assigns larger projected effects to genes that load on the factors. After adjustment for communality, the TOPAZ z-score was 1.6 with ENLOC trait genes, $-0.1$ with coloc and 2.7 with S-PrediXcan, so the residual enrichment is not consistent across definitions. The DA rankings were no stronger (adjusted $z$ between $-2.5$ and 1.1). The signal was not specific to the matched tissue: with ENLOC trait genes the mean TOPAZ AUC was 0.521 for matched and 0.513 for mismatched rat--GTEx tissue pairs, and communality gave 0.521 and 0.523.
+
+\begin{table}[t]
+\centering
+\caption{Enrichment of trait genes among genes with large 8-week training effects, combined over the 17 matched rat--GTEx tissue pairs. AUC, mean over tissues; $z$, Stouffer combination of per-tissue Mann--Whitney tests; adjusted $z$, Stouffer combination of the logistic regression coefficient of the effect rank with communality as a covariate.}
+\label{tab:enrich}
+\small
+\begin{tabular}{llrrr}
+\toprule
+Trait genes & Ranking & AUC & $z$ & adjusted $z$ \\
+\midrule
+ENLOC rcp $> 0.5$ & TOPAZ $|e|$ & 0.521 & 4.1 & 1.6 \\
+ & DA $|z|$ & 0.511 & 2.1 & 0.5 \\
+ & DA training FDR & 0.511 & 2.8 & 0.8 \\
+ & communality & 0.521 & 5.4 & -- \\
+\addlinespace
+coloc PP4 $> 0.5$ & TOPAZ $|e|$ & 0.505 & 1.8 & $-0.1$ \\
+ & DA $|z|$ & 0.519 & 2.2 & 1.1 \\
+ & DA training FDR & 0.513 & 2.2 & 0.9 \\
+ & communality & 0.518 & 4.4 & -- \\
+\addlinespace
+S-PrediXcan $|z| > 4.5$ & TOPAZ $|e|$ & 0.507 & 3.6 & 2.7 \\
+ & DA $|z|$ & 0.499 & $-0.7$ & $-1.7$ \\
+ & DA training FDR & 0.499 & $-1.0$ & $-2.5$ \\
+ & communality & 0.504 & 2.5 & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figG1_gwas_enrich.pdf}
+\caption{AUC of training-effect rankings for trait genes against the other genes of the universe in the matched GTEx tissue, per rat tissue, for three trait-gene definitions. The dashed line marks no enrichment.}
+\label{fig:enrich}
+\end{figure}
+
+\subsection{No consistent direction of training effects relative to genetic risk}
+No trait passed FDR 10\% for the concordance statistic under any trait-gene definition (Fig.~\ref{fig:direction}). The smallest q-values were 0.82 (TOPAZ) and 0.76 (DA) with ENLOC trait genes, and 0.87 (TOPAZ) and 0.08 (DA, HDL cholesterol) with S-PrediXcan trait genes. Pooled over cardiometabolic traits, oriented so that a negative statistic is protective, the TOPAZ statistic was $-0.019$ ($p = 0.47$, 803 pairs) and the DA statistic $+0.016$ ($p = 0.56$) with ENLOC trait genes; with coloc trait genes they were $0.004$ ($p = 0.85$) and $0.021$ ($p = 0.44$); with S-PrediXcan trait genes they were $-0.009$ ($p = 0.28$) and $-0.016$ ($p = 0.06$, 10{,}623 pairs, anti-conservative).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figG2_gwas_direction.pdf}
+\caption{Concordance of training effects with the genetic effect of expression on each trait, as a permutation z-score $(S_k - \bar S_k^{\text{null}})/\operatorname{sd}(S_k^{\text{null}})$, for traits with at least 10 pairs. Positive values mean training changes expression in the direction of trait-raising alleles. Circles mark cardiometabolic traits, before orientation by adverse direction. Dotted lines mark $\pm 1.96$.}
+\label{fig:direction}
+\end{figure}
+
+\section{Most promising findings}
+None of the findings below is significant after correction for the number of traits and tissues examined. We list them because the genes have independent biological support, or because two estimates of the training effect agree on them.
+
+\subsection{Cardiometabolic trait genes with strong training effects mostly move in the protective direction}
+We selected colocalized (rcp $> 0.5$) gene--trait--tissue triples for the 12 cardiometabolic traits in which the gene's TOPAZ effect was in the top 10\% of its tissue and the MoTrPAC training-regulation FDR was below 0.05. Of the 16 triples (14 genes), 12 triples and 10 genes moved in the protective direction (Table~\ref{tab:cardio}; binomial $p = 0.077$ for triples and $p = 0.18$ for genes, two-sided). Over all 803 cardiometabolic pairs the protective fraction was 52\%. It rose to 57\% for the 72 pairs in the top 10\% of TOPAZ effects and 58\% for the 36 pairs in the top 5\%. This trend is consistent with a protective direction concentrated in the strongest responses, which the rank-based statistic $S$, weighting all pairs, does not detect.
+
+\begin{table}[t]
+\centering
+\caption{Colocalized cardiometabolic trait genes with strong training effects (TOPAZ effect in the top 10\% of the tissue and DA training-regulation FDR $< 0.05$). $z$, S-PrediXcan z-score in the matched GTEx tissue; $e$, TOPAZ 8-week effect (SD units, mean of sexes); DA $z$, published 8-week z-score averaged over sexes. Protective: training changes expression in the direction that genetics links to lower risk (higher HDL). SKMVL, vastus lateralis; SKMGN, gastrocnemius; BAT, brown adipose; ADRNL, adrenal.}
+\label{tab:cardio}
+\small
+\begin{tabular}{lllrrrrc}
+\toprule
+Gene & Rat tissue & Trait & rcp & $z$ & $e$ & DA $z$ & Protective \\
+\midrule
+\emph{NOS3} & SKMVL & hypertension & 0.63 & $-11.9$ & 0.87 & 4.3 & yes \\
+\emph{NOS3} & SKMVL & coronary artery disease & 0.76 & $-5.5$ & 0.87 & 4.3 & yes \\
+\emph{NOS3} & SKMVL & high cholesterol & 0.72 & $-5.2$ & 0.87 & 4.3 & yes \\
+\emph{BCKDK} & blood & hypertension & 0.56 & $-5.4$ & 1.35 & 4.7 & yes \\
+\emph{CKB} & ADRNL & hypertension & 0.79 & 4.9 & $-0.71$ & $-6.1$ & yes \\
+\emph{MRPL38} & SKMGN & hypertension & 0.68 & $-5.1$ & 0.92 & 4.9 & yes \\
+\emph{TMBIM1} & SKMVL & high cholesterol & 0.53 & $-4.7$ & 0.84 & 3.0 & yes \\
+\emph{ZFP91} & SKMVL & high cholesterol & 0.60 & 4.8 & $-0.82$ & $-3.4$ & yes \\
+\emph{DCAF7} & ADRNL & BMI & 0.82 & $-5.6$ & 0.53 & 1.5 & yes \\
+\emph{ENPP3} & BAT & body fat \% & 0.60 & $-4.9$ & 0.95 & 3.6 & yes \\
+\emph{LIMD2} & BAT & BMI & 0.69 & $-4.8$ & 0.97 & 2.2 & yes \\
+\emph{MS4A7} & BAT & high cholesterol & 0.60 & $-4.0$ & 0.94 & 2.0 & yes \\
+\emph{TGFB1} & BAT & coronary artery disease & 0.82 & 5.1 & 1.10 & 3.9 & no \\
+\emph{PLEKHJ1} & blood & hypertension & 0.51 & 3.6 & 1.39 & 4.4 & no \\
+\emph{REXO1} & spleen & BMI & 0.52 & $-7.4$ & $-0.83$ & $-4.7$ & no \\
+\emph{RGS19} & colon & high cholesterol & 0.95 & $-6.9$ & $-0.59$ & $-0.5$ & no \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{\emph{NOS3} in skeletal muscle.} Endothelial nitric oxide synthase is the strongest single example. Training increased \emph{NOS3} expression in vastus lateralis in both sexes (TOPAZ effect 1.01 SD in females and 0.73 SD in males; DA $z = 4.3$, training FDR $< 10^{-3}$), almost entirely through the muscle tissue factors. In human skeletal muscle, the \emph{NOS3} eQTL colocalizes with GWAS signals for hypertension, coronary artery disease and high cholesterol, and higher predicted expression lowers all three ($z = -11.9$, $-5.5$, $-5.2$). Training therefore moves \emph{NOS3} in the direction of the protective alleles. This agrees with the known role of shear-stress-induced eNOS in the vascular benefits of exercise. Two cautions apply. The eQTL is measured in bulk muscle, in which \emph{NOS3} is expressed mainly by endothelial cells, so the training effect may partly reflect increased capillary density rather than per-cell regulation. Also, the GWAS association could act through endothelium in other vascular beds.
+
+\paragraph{Other genes.} \emph{BCKDK}, the kinase that inactivates branched-chain ketoacid dehydrogenase, was up-regulated by training in blood, both skeletal muscles, heart and spleen. Higher \emph{BCKDK} expression in whole blood colocalizes with lower hypertension risk. Branched-chain amino acid catabolism has been linked to cardiometabolic disease, so this lead connects to an established pathway, although the direction of the link is not settled. \emph{CKB} (brain-type creatine kinase) was down-regulated in adrenal, where higher expression colocalizes with hypertension risk. \emph{TGFB1} is the clearest counter-example: training increased it in brown adipose, and higher expression in visceral adipose colocalizes with coronary artery disease risk, although brown adipose has no GTEx counterpart.
+
+\subsection{Training up-regulates HDL-raising genes}
+With S-PrediXcan trait genes, HDL cholesterol had the strongest direction statistic for the DA ranking (permutation $z = 3.5$, $p = 0.001$, $q = 0.08$, 113 pairs; TOPAZ $z = 1.0$, $p = 0.32$). Genes whose higher predicted expression raises HDL were up-regulated by training. The largest contributions came from lipid-metabolism genes: \emph{FADS1} in kidney, spleen, subcutaneous adipose and adrenal ($z$ between 5.4 and 6.8; DA $z$ between 3.9 and 6.1), \emph{PLTP} in brown adipose ($z = 4.5$, DA $z = 5.8$), and \emph{LPL} in heart and vastus lateralis ($z = 6.3$ and 8.0, DA $z = 5.8$ and 2.9). Endurance training raises HDL cholesterol in humans, and lipoprotein lipase activity in muscle is one proposed mechanism, so the direction is plausible. The p-value is anti-conservative because S-PrediXcan z-scores of neighbouring genes are correlated, and \emph{LPL} counts against the protective direction for coronary artery disease in subcutaneous adipose (TOPAZ effect $-0.53$, $z = -4.4$).
+
+\subsection{Kidney}
+Kidney had the largest enrichment of colocalized genes among large TOPAZ effects (ENLOC: AUC 0.63, $p = 0.005$, adjusted $z = 2.7$; DA AUC 0.60). This tissue also had the fewest colocalized genes (40; 21 with coloc PP4), and the result did not replicate with coloc trait genes for TOPAZ (AUC 0.47), although the DA AUC rose to 0.72 ($p = 0.001$). The colocalized kidney genes with the largest training effects were mostly for blood-cell traits and height (for example \emph{FADS1}, \emph{GRTP1}, \emph{APOC2}), not kidney function, which none of the 87 traits measures directly.
+
+\section{Limitations}
+The rat--human tissue mapping is approximate for brown adipose and vena cava, and GTEx kidney cortex has few samples, which limits eQTL discovery. The TOPAZ fit excludes ATAC-seq and splicing. Colocalization captures only GWAS loci that act through an eQTL detected in bulk GTEx tissue. Most of the 87 traits are not obvious targets of training, and the cardiometabolic traits that are have few colocalized genes (for example 13 for LDL cholesterol). Gene-level statistics treat genes as exchangeable and do not model correlation between neighbouring genes, and the Stouffer combination treats tissues as independent. A complementary analysis would partition heritability of the cardiometabolic traits by training-responsive gene sets with S-LDSC, which does not depend on eQTL detection.
+
+\bibliographystyle{unsrtnat}
+\bibliography{main}
+
+\end{document}

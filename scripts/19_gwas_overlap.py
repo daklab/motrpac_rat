@@ -30,8 +30,13 @@ ap.add_argument("--enloc", required=True)
 ap.add_argument("--spredixcan", required=True)
 ap.add_argument("--coloc", default=None)
 ap.add_argument("--thr", type=float, default=0.5, help="colocalization threshold (ENLOC rcp, coloc PP4)")
-ap.add_argument("--case", default="rcp", choices=["rcp", "pp4", "twas"],
-                help="trait gene definition: ENLOC rcp > thr, coloc PP4 > thr, or |S-PrediXcan z| > twas_z")
+ap.add_argument("--case", default="rcp", choices=["rcp", "pp4", "twas", "mr"],
+                help="trait gene definition: ENLOC rcp > thr, coloc PP4 > thr, |S-PrediXcan z| > twas_z, or MR FDR < mr_fdr "
+                     "without significant instrument heterogeneity")
+ap.add_argument("--mr", default="results/gwas/mr_results.parquet", help="output of scripts/21_gwas_mr.py")
+ap.add_argument("--mr_fdr", type=float, default=0.05)
+ap.add_argument("--ome", default="TRNSCRPT", choices=["TRNSCRPT", "PROT", "PHOSPHO"],
+                help="training effects of RNA, protein or phosphosites (sites averaged per gene)")
 ap.add_argument("--twas_z", type=float, default=4.5)
 ap.add_argument("--cache", default="results/gwas", help="directory for rat_effects.tsv.gz and genetics.parquet")
 ap.add_argument("--n_perm", type=int, default=10000)
@@ -43,29 +48,40 @@ rd = lambda f: next(iter(pyreadr.read_r(os.path.join(args.pkg, f)).values()))
 
 # ------------------------------------------------------------------ rat effects per ortholog
 orth = one_to_one_orthologs(args.pkg)
-eff_file = f"{args.cache}/rat_effects.tsv.gz"
+eff_file = f"{args.cache}/rat_effects.tsv.gz" if args.ome == "TRNSCRPT" else f"{args.cache}/rat_effects_{args.ome}.tsv.gz"
 if os.path.exists(eff_file):
     eff = pd.read_csv(eff_file, sep="\t")
 else:
     fl = pd.read_parquet(f"{args.fit}/full_loadings.parquet")
-    fl = fl[fl["view"].str.startswith("TRNSCRPT_")].copy()
-    fl["tissue"] = fl["view"].str.replace("TRNSCRPT_", "")
-    out = fl[["tissue", "feature_ID"]].rename(columns={"feature_ID": "rat_gene"})
+    fl = fl[fl["view"].str.startswith(f"{args.ome}_")].copy()
+    fl["tissue"] = fl["view"].str.replace(f"{args.ome}_", "")
+    out = fl[["tissue", "feature_ID"]].copy()
     for t in ["", "_S", "_O", "_T", "_V"]:
         out[f"topaz{t}"] = 0.5 * (fl[f"female_8w{t}"].values + fl[f"male_8w{t}"].values)
     out["topaz_f"], out["topaz_m"] = fl["female_8w"].values, fl["male_8w"].values
     out["communality"] = 1 - fl["psi"].values  # features are standardized: 1 - noise variance
+    zcol = "zscore" if args.ome == "TRNSCRPT" else "tscore"
     da_rows = []
     for t in out["tissue"].unique():
-        da = rd(f"TRNSCRPT_{t}_DA.rda")
+        da = rd(f"{args.ome}_{t}_DA.rda")
         da = da[da["comparison_group"] == "8w"]
-        z = da.pivot_table(index="feature_ID", columns="sex", values="zscore")
+        z = da.pivot_table(index="feature_ID", columns="sex", values=zcol)
         lfc = da.pivot_table(index="feature_ID", columns="sex", values="logFC")
         sel = da.groupby("feature_ID")["selection_fdr"].first()
-        da_rows.append(pd.DataFrame(dict(tissue=t, rat_gene=z.index, da_z=(z["female"] + z["male"]).values / np.sqrt(2),
+        da_rows.append(pd.DataFrame(dict(tissue=t, feature_ID=z.index, da_z=(z["female"] + z["male"]).values / np.sqrt(2),
                                          da_lfc=0.5 * (lfc["female"] + lfc["male"]).reindex(z.index).values,
                                          da_fdr=sel.reindex(z.index).values)))
-    out = out.merge(pd.concat(da_rows), on=["tissue", "rat_gene"], how="left")
+    out = out.merge(pd.concat(da_rows), on=["tissue", "feature_ID"], how="left")
+    if args.ome == "TRNSCRPT":
+        out = out.rename(columns={"feature_ID": "rat_gene"})
+    else:  # protein accession (phosphosite suffix removed) -> rat Ensembl gene; features averaged per gene
+        f2g = rd("FEATURE_TO_GENE.rda").dropna(subset=["feature_ID", "ensembl_gene"]).drop_duplicates("feature_ID")
+        f2g = f2g.set_index("feature_ID")["ensembl_gene"]
+        base = out["feature_ID"].where(out["feature_ID"].isin(f2g.index),
+                                       out["feature_ID"].str.replace(r"_[A-Za-z0-9]+$", "", regex=True))
+        out["rat_gene"] = base.map(f2g)
+        num = [c for c in out.columns if c not in ("tissue", "feature_ID", "rat_gene")]
+        out = out.dropna(subset=["rat_gene"]).groupby(["tissue", "rat_gene"])[num].mean().reset_index()
     eff = out.merge(orth, on="rat_gene", how="inner")
     eff.to_csv(eff_file, sep="\t", index=False, float_format="%.5g")
 print("rat effects", eff.shape, eff["tissue"].nunique(), "tissues", flush=True)
@@ -80,7 +96,13 @@ if os.path.exists(gfile):
 else:
     gen = load_genetics(args.enloc, args.spredixcan, gtex, coloc_dir=args.coloc)
     gen.to_parquet(gfile)
-if args.case == "twas":  # universe: genes with a prediction model; cases: transcriptome-wide significant
+if args.case == "mr":  # universe: genes with at least one eQTL instrument; z replaced by the IVW MR z-score
+    mr = pd.read_parquet(args.mr).dropna(subset=["mr_p"])  # genes whose instrument weights are all zero
+    mr["q"] = mr.groupby(["trait", "gtex_tissue"])["mr_p"].transform(lambda p: stats.false_discovery_control(p))
+    gen = mr.rename(columns={"mr_z": "z"})
+    gen["universe"] = True
+    gen["case"] = (gen["q"] < args.mr_fdr) & ~(gen["Q_p"] < 0.05)
+elif args.case == "twas":  # universe: genes with a prediction model; cases: transcriptome-wide significant
     gen["universe"] = gen["z"].notna()
     gen["case"] = gen["z"].abs() > args.twas_z
 else:  # universe: genes whose cis window overlaps a GWAS locus with eQTL data (tested by ENLOC)
@@ -95,7 +117,8 @@ def trait_group(t):
     if t.startswith("astle"):
         return "blood cells"
     keys = {"cardiometabolic": ["cad", "diabetes", "body_mass", "body_fat", "magnetic", "magic", "hypertension",
-                                "cholesterol", "heart_attack", "gout", "vascular"],
+                                "cholesterol", "heart_attack", "gout", "vascular", "glgc", "icbp", "diagram", "giant_whr",
+                                "ckdgen", "heartrate", "adipogen", "stroke"],
             "immune": ["crohn", "bowel", "colitis", "lupus", "arthritis", "asthma", "eczema", "sclerosis", "psoriasis",
                        "spondylitis", "hayfever", "thyroid", "type_1", "ra_okada", "allergic"],
             "psychiatric/neuro": ["scz", "schizo", "adhd", "depress", "neurotic", "alzheimer", "parkinson", "migraine",
@@ -114,7 +137,11 @@ ADVERSE = {"CARDIoGRAM_C4D_CAD_ADDITIVE": 1, "UKB_20002_1223_self_reported_type_
            "UKB_21001_Body_mass_index_BMI": 1, "UKB_23099_Body_fat_percentage": 1, "MAGNETIC_LDL.C": 1,
            "MAGNETIC_IDL.TG": 1, "MAGNETIC_HDL.C": -1, "MAGIC_FastingGlucose": 1, "MAGIC_ln_FastingInsulin": 1,
            "UKB_20002_1065_self_reported_hypertension": 1, "UKB_20002_1473_self_reported_high_cholesterol": 1,
-           "UKB_6150_1_Vascular_or_heart_problems_diagnosed_by_doctor_Heart_attack": 1}
+           "UKB_6150_1_Vascular_or_heart_problems_diagnosed_by_doctor_Heart_attack": 1,
+           # extended traits (MR only)
+           "GLGC_Mc_LDL": 1, "GLGC_Mc_TG": 1, "GLGC_Mc_HDL": -1, "ICBP_SystolicPressure": 1, "ICBP_DiastolicPressure": 1,
+           "DIAGRAM_T2D_TRANS_ETHNIC": 1, "GIANT_WHR_Combined_EUR": 1, "CKDGen_Chronic_Kidney_Disease": 1,
+           "HRGene_HeartRate": 1, "ADIPOGen_Adiponectin": -1, "ISGC_Malik_2016_METASTROKE_all_strokes": 1}
 
 # ------------------------------------------------------------------ enrichment: rat tissue x GTEx tissue
 for r in RANKS:
@@ -170,7 +197,7 @@ cases = mg[mg["case"] & mg["z"].notna()].copy()
 cases["sign_z"] = np.sign(cases["z"])
 cases.to_csv(f"{args.out}/coloc_genes.tsv.gz", sep="\t", index=False, float_format="%.5g")
 rows = []
-for r in ["topaz", "da_z"]:
+for r in ["topaz", "topaz_S", "topaz_T", "topaz_V", "da_z"]:
     E = eff.pivot_table(index="human_gene", columns="tissue", values=r)
     E = E.rank(pct=True) * 2 - 1  # signed rank within tissue in (-1, 1]
     E = E.where(eff.pivot_table(index="human_gene", columns="tissue", values=r).notna())

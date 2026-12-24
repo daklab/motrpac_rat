@@ -150,3 +150,32 @@ def direction_permutation(pairs, effect, n_perm=10000, seed=0):
         return obs, np.nan, np.nan, np.nan, n_obs
     p = (np.sum(np.abs(null - null.mean()) >= abs(obs - null.mean())) + 1) / (len(null) + 1)
     return obs, p, null.mean(), null.std(), n_obs
+
+
+def mashr_instruments(db):
+    """Independent cis-eQTL instruments from a GTEx v8 MASHR expression model (SQLite): one fine-mapped variant per DAP-G
+    signal cluster, with its MASHR effect (slope) of eff_allele on normalized expression."""
+    import sqlite3
+    with sqlite3.connect(db) as c:
+        w = pd.read_sql("select gene, varID as variant_id, ref_allele, eff_allele, weight as slope from weights", c)
+    return w
+
+
+def ivw_mr(iv, gwas):
+    """Inverse-variance weighted MR on the z scale. iv: instruments (gtex_tissue, gene, variant_id, ref_allele, eff_allele,
+    slope), slope the effect of eff_allele on expression. gwas: panel_variant_id, effect_allele, zscore. With b_k the
+    eQTL effect and z_k the GWAS z-score of instrument k (aligned to the same allele), the IVW z-score is
+    Z = sum_k b_k z_k / sqrt(sum_k b_k^2) and Cochran's Q = sum_k z_k^2 - Z^2 on K - 1 degrees of freedom.
+    Uncertainty in b_k and LD between instruments are ignored."""
+    d = iv.merge(gwas, left_on="variant_id", right_on="panel_variant_id")
+    sgn = np.where(d["effect_allele"] == d["eff_allele"], 1.0, np.where(d["effect_allele"] == d["ref_allele"], -1.0, np.nan))
+    d["z"] = d["zscore"] * sgn
+    d = d.dropna(subset=["z"])
+    d["bz"], d["bb"], d["zz"] = d["slope"] * d["z"], d["slope"] ** 2, d["z"] ** 2
+    a = d.groupby(["gtex_tissue", "gene"]).agg(n_iv=("z", "size"), bz=("bz", "sum"), bb=("bb", "sum"),
+                                               zz=("zz", "sum")).reset_index()
+    a["mr_z"] = a["bz"] / np.sqrt(a["bb"])
+    a["mr_p"] = 2 * stats.norm.sf(np.abs(a["mr_z"]))
+    a["Q"] = (a["zz"] - a["mr_z"] ** 2).clip(lower=0)
+    a["Q_p"] = np.where(a["n_iv"] > 1, stats.chi2.sf(a["Q"], (a["n_iv"] - 1).clip(lower=1)), np.nan)
+    return a.drop(columns=["bz", "bb", "zz"])

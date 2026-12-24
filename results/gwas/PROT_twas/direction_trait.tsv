@@ -1,0 +1,376 @@
+trait	group	ranking	stat	null_mean	null_sd	p	n_pairs	adverse
+Astle_et_al_2016_Eosinophil_counts	blood cells	topaz	-0.021778	-0.00030232	0.030551	0.4797	597	0
+Astle_et_al_2016_Granulocyte_count	blood cells	topaz	-0.0079853	0.0006593	0.03506	0.80184	443	0
+Astle_et_al_2016_High_light_scatter_reticulocyte_count	blood cells	topaz	-0.033991	-0.0006862	0.025385	0.18596	849	0
+Astle_et_al_2016_Lymphocyte_counts	blood cells	topaz	-0.060665	0.00022904	0.0292	0.036193	645	0
+Astle_et_al_2016_Monocyte_count	blood cells	topaz	-0.059347	0.00021246	0.031681	0.056589	536	0
+Astle_et_al_2016_Myeloid_white_cell_count	blood cells	topaz	-0.02934	0.00054624	0.034357	0.37532	466	0
+Astle_et_al_2016_Neutrophil_count	blood cells	topaz	0.0084328	0.00078636	0.034959	0.82623	449	0
+Astle_et_al_2016_Platelet_count	blood cells	topaz	-0.032138	-0.00011548	0.023985	0.18196	937	0
+Astle_et_al_2016_Red_blood_cell_count	blood cells	topaz	-0.00047592	0.00022541	0.025773	0.9802	818	0
+Astle_et_al_2016_Reticulocyte_count	blood cells	topaz	-0.038769	-0.00081181	0.02551	0.13857	842	0
+Astle_et_al_2016_Sum_basophil_neutrophil_counts	blood cells	topaz	0.0079746	0.00077493	0.03509	0.83723	447	0
+Astle_et_al_2016_Sum_eosinophil_basophil_counts	blood cells	topaz	-0.039364	6.7746e-07	0.031067	0.20436	577	0
+Astle_et_al_2016_Sum_neutrophil_eosinophil_counts	blood cells	topaz	-0.0017334	0.00064506	0.035037	0.94601	444	0
+Astle_et_al_2016_White_blood_cell_count	blood cells	topaz	0.0042708	0.00083288	0.030405	0.91002	586	0
+BCAC_ER_negative_BreastCancer_EUR	other	topaz	-0.067512	-0.00079411	0.10488	0.5199	47	0
+BCAC_ER_positive_BreastCancer_EUR	other	topaz	-0.10301	0.0073877	0.27446	0.6938	7	0
+BCAC_Overall_BreastCancer_EUR	other	topaz	0.0056252	-0.0019854	0.085004	0.92781	71	0
+CARDIoGRAM_C4D_CAD_ADDITIVE	cardiometabolic	topaz	0.06509	-0.00022829	0.076279	0.38032	95	1
+CNCR_Insomnia_all	sleep	topaz	-0.46898	-0.0040969	0.5787	0.53841	1	0
+EAGLE_Eczema	immune	topaz	0.0019404	-0.0016486	0.17222	0.9818	17	0
+EGG_BW3_EUR	anthropometric	topaz	-0.038507	0.00076701	0.07414	0.59948	96	0
+GEFOS_Forearm	anthropometric	topaz	-0.89263				1	0
+GIANT_HEIGHT	anthropometric	topaz	-0.021171	-2.3526e-05	0.018313	0.25175	1682	0
+IBD.EUR.Crohns_Disease	immune	topaz	0.028087	-2.4484e-05	0.056789	0.61328	157	0
+IBD.EUR.Inflammatory_Bowel_Disease	immune	topaz	-0.011511	-0.00010461	0.050875	0.83203	207	0
+IBD.EUR.Ulcerative_Colitis	immune	topaz	-0.0082924	0.00077711	0.08267	0.91722	81	0
+IGAP_Alzheimer	psychiatric/neuro	topaz	-0.043481	0.00081729	0.1016	0.66367	54	0
+IMMUNOBASE_Systemic_lupus_erythematosus_hg19	immune	topaz	-0.031275	0.00052562	0.10493	0.76665	45	0
+Jones_et_al_2016_Chronotype	sleep	topaz	-0.23463	-0.00040106	0.13588	0.084783	31	0
+Jones_et_al_2016_SleepDuration	sleep	topaz	0.23036	0.014967	0.44159	0.64529	3	0
+MAGIC_FastingGlucose	cardiometabolic	topaz	0.078034	0.0062532	0.18592	0.69886	16	1
+MAGNETIC_CH2.DB.ratio	cardiometabolic	topaz	-0.072684	-0.003738	0.1628	0.66247	21	0
+MAGNETIC_HDL.C	cardiometabolic	topaz	-0.024843	0.0011144	0.12315	0.83383	38	-1
+MAGNETIC_IDL.TG	cardiometabolic	topaz	-0.12882	-0.001086	0.097965	0.19256	55	1
+MAGNETIC_LDL.C	cardiometabolic	topaz	-0.056087	-0.0018102	0.099557	0.58568	53	1
+PGC_ADHD_EUR_2017	psychiatric/neuro	topaz	-0.25366	0.0030795	0.23852	0.2796	10	0
+RA_OKADA_TRANS_ETHNIC	immune	topaz	-0.00498	0.00039177	0.065694	0.93501	131	0
+SSGAC_Depressive_Symptoms	psychiatric/neuro	topaz	-0.27768	-0.0093056	0.57864	0.72749	1	0
+SSGAC_Education_Years_Pooled	psychiatric/neuro	topaz	-0.0059218	-0.00040826	0.053398	0.91342	190	0
+UKB_1160_Sleep_duration	sleep	topaz	0.013253	0.00033997	0.09314	0.88222	65	0
+UKB_1180_Morning_or_evening_person_chronotype	sleep	topaz	0.081517	0.00039442	0.059159	0.17197	155	0
+UKB_1200_Sleeplessness_or_insomnia	sleep	topaz	0.046629	-8.5377e-05	0.078444	0.53909	95	0
+UKB_1807_Fathers_age_at_death	other	topaz	0.1357	0.0034355	0.13724	0.33193	29	0
+UKB_20002_1065_self_reported_hypertension	cardiometabolic	topaz	-0.0055937	-0.0010001	0.035376	0.89422	428	1
+UKB_20002_1094_self_reported_deep_venous_thrombosis_dvt	thrombosis	topaz	-0.02331	-0.0017033	0.21336	0.92362	11	0
+UKB_20002_1111_self_reported_asthma	immune	topaz	-0.084319	0.0004468	0.058707	0.14217	158	0
+UKB_20002_1225_self_reported_hyperthyroidism_or_thyrotoxicosis	immune	topaz	-0.28193	-0.0048084	0.2195	0.21096	11	0
+UKB_20002_1226_self_reported_hypothyroidism_or_myxoedema	immune	topaz	-0.072959	0.00013314	0.056459	0.19896	179	0
+UKB_20002_1261_self_reported_multiple_sclerosis	immune	topaz	-0.33689	0.0033391	0.58099	0.66478	1	0
+UKB_20002_1265_self_reported_migraine	psychiatric/neuro	topaz	0.019519	0.002683	0.21978	0.9312	13	0
+UKB_20002_1309_self_reported_osteoporosis	anthropometric	topaz	-0.22465	0.0055742	0.34742	0.50212	5	0
+UKB_20002_1313_self_reported_ankylosing_spondylitis	immune	topaz	0.34605	-0.0082832	0.57908	0.64861	1	0
+UKB_20002_1452_self_reported_eczema_or_dermatitis	immune	topaz	0.054563	0.00070302	0.16781	0.75225	18	0
+UKB_20002_1453_self_reported_psoriasis	immune	topaz	-0.061209	-0.0040492	0.17846	0.75125	18	0
+UKB_20002_1462_self_reported_crohns_disease	immune	topaz	0.13824	-0.014495	0.36832	0.67497	5	0
+UKB_20002_1463_self_reported_ulcerative_colitis	immune	topaz	-0.70365	0.0062621	0.50373	0.18631	2	0
+UKB_20002_1464_self_reported_rheumatoid_arthritis	immune	topaz	-0.43769	-0.0025039	0.35251	0.21698	5	0
+UKB_20002_1466_self_reported_gout	cardiometabolic	topaz	0.092803	0.0019424	0.1021	0.37812	56	0
+UKB_20002_1473_self_reported_high_cholesterol	cardiometabolic	topaz	-0.037899	-0.00066636	0.052656	0.4791	195	1
+UKB_20016_Fluid_intelligence_score	psychiatric/neuro	topaz	0.016291	-0.0012296	0.061696	0.77345	146	0
+UKB_20022_Birth_weight	anthropometric	topaz	-0.057759	0.00097537	0.057266	0.29654	170	0
+UKB_20127_Neuroticism_score	psychiatric/neuro	topaz	0.025396	-0.00018697	0.072215	0.71746	100	0
+UKB_21001_Body_mass_index_BMI	cardiometabolic	topaz	0.015788	-0.00015623	0.023872	0.5053	971	1
+UKB_23099_Body_fat_percentage	cardiometabolic	topaz	0.0017283	-0.00014697	0.026338	0.94361	794	1
+UKB_2395_2_Hair_or_balding_pattern_Pattern_2	anthropometric	topaz	-0.09514	0.0066755	0.17638	0.55869	17	0
+UKB_2395_3_Hair_or_balding_pattern_Pattern_3	anthropometric	topaz	0.02579	0.00066205	0.18038	0.88082	19	0
+UKB_2395_4_Hair_or_balding_pattern_Pattern_4	anthropometric	topaz	0.010924	-0.00032616	0.049208	0.82404	229	0
+UKB_50_Standing_height	anthropometric	topaz	-0.010169	-0.00012685	0.012974	0.43671	3352	0
+UKB_6150_1_Vascular_or_heart_problems_diagnosed_by_doctor_Heart_attack	cardiometabolic	topaz	-0.0042276	-0.0034019	0.17269	0.9958	18	1
+UKB_6152_5_diagnosed_by_doctor_Blood_clot_in_the_leg_DVT	thrombosis	topaz	-0.083714	-0.0021203	0.19413	0.67487	13	0
+UKB_6152_7_diagnosed_by_doctor_Blood_clot_in_the_lung	thrombosis	topaz	0.092866	-0.0036697	0.29558	0.73515	6	0
+UKB_6152_8_diagnosed_by_doctor_Asthma	immune	topaz	-0.037885	-4.9676e-05	0.057802	0.5115	160	0
+UKB_6152_9_diagnosed_by_doctor_Hayfever_allergic_rhinitis_or_eczema	immune	topaz	0.042013	0.00064825	0.040501	0.30614	338	0
+pgc.scz2	psychiatric/neuro	topaz	0.031585	-0.00081968	0.04247	0.43971	304	0
+cardiometabolic (adverse-oriented, pooled)	cardiometabolic	topaz	0.001938	-0.00040129	0.017818	0.89222	2663	1
+Astle_et_al_2016_Eosinophil_counts	blood cells	topaz_S	-0.0097965	0.00017977	0.033841	0.75945	597	0
+Astle_et_al_2016_Granulocyte_count	blood cells	topaz_S	-2.049e-05	0.00068013	0.038354	0.9838	443	0
+Astle_et_al_2016_High_light_scatter_reticulocyte_count	blood cells	topaz_S	-0.03378	-0.00055188	0.027854	0.23395	849	0
+Astle_et_al_2016_Lymphocyte_counts	blood cells	topaz_S	-0.023811	0.0001563	0.031809	0.45271	645	0
+Astle_et_al_2016_Monocyte_count	blood cells	topaz_S	-0.017426	0.00033828	0.034345	0.60908	536	0
+Astle_et_al_2016_Myeloid_white_cell_count	blood cells	topaz_S	-0.0081251	0.00064849	0.037474	0.81744	466	0
+Astle_et_al_2016_Neutrophil_count	blood cells	topaz_S	0.010593	0.00068333	0.038198	0.79464	449	0
+Astle_et_al_2016_Platelet_count	blood cells	topaz_S	-0.049868	0.00034683	0.025336	0.04779	937	0
+Astle_et_al_2016_Red_blood_cell_count	blood cells	topaz_S	-0.0009209	0.00019096	0.027508	0.96621	818	0
+Astle_et_al_2016_Reticulocyte_count	blood cells	topaz_S	-0.031238	-0.00037454	0.028069	0.27235	842	0
+Astle_et_al_2016_Sum_basophil_neutrophil_counts	blood cells	topaz_S	0.010373	0.00074249	0.038255	0.79984	447	0
+Astle_et_al_2016_Sum_eosinophil_basophil_counts	blood cells	topaz_S	-0.032746	0.00042551	0.034377	0.33813	577	0
+Astle_et_al_2016_Sum_neutrophil_eosinophil_counts	blood cells	topaz_S	0.0018222	0.00076401	0.038322	0.975	444	0
+Astle_et_al_2016_White_blood_cell_count	blood cells	topaz_S	-0.0071132	0.00093541	0.033789	0.81024	586	0
+BCAC_ER_negative_BreastCancer_EUR	other	topaz_S	0.0062022	-0.00061744	0.11072	0.95241	47	0
+BCAC_ER_positive_BreastCancer_EUR	other	topaz_S	-0.088391	0.0023724	0.2877	0.7428	7	0
+BCAC_Overall_BreastCancer_EUR	other	topaz_S	0.071609	-0.00074305	0.091414	0.42991	71	0
+CARDIoGRAM_C4D_CAD_ADDITIVE	cardiometabolic	topaz_S	0.07738	9.187e-05	0.082069	0.34353	95	1
+CNCR_Insomnia_all	sleep	topaz_S	0.58039	-0.0022007	0.56989	0.40189	1	0
+EAGLE_Eczema	immune	topaz_S	-0.11211	-0.0025591	0.17569	0.53469	17	0
+EGG_BW3_EUR	anthropometric	topaz_S	-0.077496	-0.00093738	0.079011	0.33493	96	0
+GEFOS_Forearm	anthropometric	topaz_S	-0.93364				1	0
+GIANT_HEIGHT	anthropometric	topaz_S	-0.0014435	7.9893e-05	0.019857	0.93661	1682	0
+IBD.EUR.Crohns_Disease	immune	topaz_S	-0.017458	0.00028051	0.061484	0.76985	157	0
+IBD.EUR.Inflammatory_Bowel_Disease	immune	topaz_S	-0.087329	0.00010208	0.055327	0.11378	207	0
+IBD.EUR.Ulcerative_Colitis	immune	topaz_S	-0.071791	0.0012744	0.0879	0.40672	81	0
+IGAP_Alzheimer	psychiatric/neuro	topaz_S	-0.01289	0.00021424	0.10513	0.90402	54	0
+IMMUNOBASE_Systemic_lupus_erythematosus_hg19	immune	topaz_S	0.050326	-0.00085709	0.1104	0.64847	45	0
+Jones_et_al_2016_Chronotype	sleep	topaz_S	-0.27121	-0.0015277	0.1484	0.067786	31	0
+Jones_et_al_2016_SleepDuration	sleep	topaz_S	0.21018	0.0071089	0.44565	0.66912	3	0
+MAGIC_FastingGlucose	cardiometabolic	topaz_S	-0.16733	0.0019684	0.2006	0.39652	16	1
+MAGNETIC_CH2.DB.ratio	cardiometabolic	topaz_S	0.10849	-0.00032901	0.17389	0.52949	21	0
+MAGNETIC_HDL.C	cardiometabolic	topaz_S	-0.048786	0.00036563	0.1334	0.71326	38	-1
+MAGNETIC_IDL.TG	cardiometabolic	topaz_S	-0.23542	-0.0014025	0.10575	0.025195	55	1
+MAGNETIC_LDL.C	cardiometabolic	topaz_S	-0.13999	-0.0025102	0.10834	0.20996	53	1
+PGC_ADHD_EUR_2017	psychiatric/neuro	topaz_S	-0.060444	-0.0073409	0.25246	0.835	10	0
+RA_OKADA_TRANS_ETHNIC	immune	topaz_S	-0.0429	-0.00091885	0.071385	0.56769	131	0
+SSGAC_Depressive_Symptoms	psychiatric/neuro	topaz_S	-0.41274	0.011371	0.58298	0.59031	1	0
+SSGAC_Education_Years_Pooled	psychiatric/neuro	topaz_S	0.002282	-0.00029808	0.058068	0.96481	190	0
+UKB_1160_Sleep_duration	sleep	topaz_S	0.057454	0.00060676	0.096754	0.55349	65	0
+UKB_1180_Morning_or_evening_person_chronotype	sleep	topaz_S	0.093063	-4.6274e-06	0.062923	0.13677	155	0
+UKB_1200_Sleeplessness_or_insomnia	sleep	topaz_S	0.15479	0.00010383	0.086902	0.072985	95	0
+UKB_1807_Fathers_age_at_death	other	topaz_S	0.15084	0.0025845	0.14753	0.31394	29	0
+UKB_20002_1065_self_reported_hypertension	cardiometabolic	topaz_S	-0.016351	-0.00080621	0.037866	0.68206	428	1
+UKB_20002_1094_self_reported_deep_venous_thrombosis_dvt	thrombosis	topaz_S	-0.31277	-0.0022981	0.20888	0.13377	11	0
+UKB_20002_1111_self_reported_asthma	immune	topaz_S	-0.032426	0.00074055	0.063128	0.59108	158	0
+UKB_20002_1225_self_reported_hyperthyroidism_or_thyrotoxicosis	immune	topaz_S	-0.21043	-0.0034457	0.22415	0.36053	11	0
+UKB_20002_1226_self_reported_hypothyroidism_or_myxoedema	immune	topaz_S	-0.0747	0.00042816	0.06161	0.22196	179	0
+UKB_20002_1261_self_reported_multiple_sclerosis	immune	topaz_S	-0.26017	0.0053833	0.5813	0.74426	1	0
+UKB_20002_1265_self_reported_migraine	psychiatric/neuro	topaz_S	0.18498	-0.00012324	0.2283	0.4262	13	0
+UKB_20002_1309_self_reported_osteoporosis	anthropometric	topaz_S	0.091046	-0.00067544	0.36125	0.79818	5	0
+UKB_20002_1313_self_reported_ankylosing_spondylitis	immune	topaz_S	-0.13158	-0.0071891	0.57812	0.88154	1	0
+UKB_20002_1452_self_reported_eczema_or_dermatitis	immune	topaz_S	-0.016702	0.00091407	0.17212	0.91622	18	0
+UKB_20002_1453_self_reported_psoriasis	immune	topaz_S	-0.08975	-0.0053446	0.19184	0.66667	18	0
+UKB_20002_1462_self_reported_crohns_disease	immune	topaz_S	0.19556	-0.0078881	0.37228	0.57653	5	0
+UKB_20002_1463_self_reported_ulcerative_colitis	immune	topaz_S	0.39	-0.0065711	0.50128	0.49338	2	0
+UKB_20002_1464_self_reported_rheumatoid_arthritis	immune	topaz_S	-0.50563	-0.00087762	0.37888	0.19281	5	0
+UKB_20002_1466_self_reported_gout	cardiometabolic	topaz_S	0.08646	-0.00041604	0.10828	0.42531	56	0
+UKB_20002_1473_self_reported_high_cholesterol	cardiometabolic	topaz_S	-0.057096	-0.00030187	0.057465	0.32014	195	1
+UKB_20016_Fluid_intelligence_score	psychiatric/neuro	topaz_S	0.029548	-0.0019981	0.066141	0.64127	146	0
+UKB_20022_Birth_weight	anthropometric	topaz_S	-0.094299	-0.00042639	0.060552	0.12158	170	0
+UKB_20127_Neuroticism_score	psychiatric/neuro	topaz_S	0.051003	0.00072419	0.074244	0.4927	100	0
+UKB_21001_Body_mass_index_BMI	cardiometabolic	topaz_S	0.038483	-0.00049772	0.025459	0.12577	971	1
+UKB_23099_Body_fat_percentage	cardiometabolic	topaz_S	0.020052	-0.00037689	0.028333	0.46671	794	1
+UKB_2395_2_Hair_or_balding_pattern_Pattern_2	anthropometric	topaz_S	-0.15439	0.0050024	0.1892	0.40652	17	0
+UKB_2395_3_Hair_or_balding_pattern_Pattern_3	anthropometric	topaz_S	0.0021834	-0.00087214	0.18209	0.9878	19	0
+UKB_2395_4_Hair_or_balding_pattern_Pattern_4	anthropometric	topaz_S	0.10016	-0.00052787	0.053145	0.054789	229	0
+UKB_50_Standing_height	anthropometric	topaz_S	0.0015711	-0.00013724	0.014159	0.90522	3352	0
+UKB_6150_1_Vascular_or_heart_problems_diagnosed_by_doctor_Heart_attack	cardiometabolic	topaz_S	-0.11115	-0.00018294	0.19042	0.56569	18	1
+UKB_6152_5_diagnosed_by_doctor_Blood_clot_in_the_leg_DVT	thrombosis	topaz_S	-0.32407	-0.0030724	0.18929	0.090982	13	0
+UKB_6152_7_diagnosed_by_doctor_Blood_clot_in_the_lung	thrombosis	topaz_S	-0.25404	-0.0041453	0.29305	0.38628	6	0
+UKB_6152_8_diagnosed_by_doctor_Asthma	immune	topaz_S	-0.011204	0.00045972	0.062853	0.84663	160	0
+UKB_6152_9_diagnosed_by_doctor_Hayfever_allergic_rhinitis_or_eczema	immune	topaz_S	0.01379	-0.00013359	0.043574	0.75085	338	0
+pgc.scz2	psychiatric/neuro	topaz_S	-0.024344	-0.00089852	0.045234	0.60888	304	0
+cardiometabolic (adverse-oriented, pooled)	cardiometabolic	topaz_S	0.0072533	-0.00051807	0.019161	0.69006	2663	1
+Astle_et_al_2016_Eosinophil_counts	blood cells	topaz_T	-0.020231	-0.00046676	0.02921	0.4933	597	0
+Astle_et_al_2016_Granulocyte_count	blood cells	topaz_T	-0.0038528	8.6214e-05	0.033938	0.89962	443	0
+Astle_et_al_2016_High_light_scatter_reticulocyte_count	blood cells	topaz_T	-0.020312	-0.00063028	0.024948	0.43151	849	0
+Astle_et_al_2016_Lymphocyte_counts	blood cells	topaz_T	-0.043482	0.00029722	0.028492	0.12637	645	0
+Astle_et_al_2016_Monocyte_count	blood cells	topaz_T	-0.064453	5.3825e-05	0.031258	0.035593	536	0
+Astle_et_al_2016_Myeloid_white_cell_count	blood cells	topaz_T	-0.030459	-0.00014905	0.033256	0.35833	466	0
+Astle_et_al_2016_Neutrophil_count	blood cells	topaz_T	0.010622	0.00015867	0.033944	0.76565	449	0
+Astle_et_al_2016_Platelet_count	blood cells	topaz_T	-0.022663	-0.00026304	0.023541	0.33513	937	0
+Astle_et_al_2016_Red_blood_cell_count	blood cells	topaz_T	0.0081106	4.1953e-05	0.025615	0.75205	818	0
+Astle_et_al_2016_Reticulocyte_count	blood cells	topaz_T	-0.024314	-0.00069195	0.024985	0.34693	842	0
+Astle_et_al_2016_Sum_basophil_neutrophil_counts	blood cells	topaz_T	0.012572	0.00017565	0.033986	0.72246	447	0
+Astle_et_al_2016_Sum_eosinophil_basophil_counts	blood cells	topaz_T	-0.034275	-0.0003636	0.029951	0.25495	577	0
+Astle_et_al_2016_Sum_neutrophil_eosinophil_counts	blood cells	topaz_T	0.0010051	-2.5106e-06	0.033995	0.9782	444	0
+Astle_et_al_2016_White_blood_cell_count	blood cells	topaz_T	0.0079068	0.00021198	0.029827	0.79144	586	0
+BCAC_ER_negative_BreastCancer_EUR	other	topaz_T	-0.13979	-0.0010586	0.10417	0.18196	47	0
+BCAC_ER_positive_BreastCancer_EUR	other	topaz_T	-0.12679	0.0077418	0.27406	0.626	7	0
+BCAC_Overall_BreastCancer_EUR	other	topaz_T	-0.051522	-0.0018239	0.084052	0.54569	71	0
+CARDIoGRAM_C4D_CAD_ADDITIVE	cardiometabolic	topaz_T	0.039849	-0.00011987	0.074493	0.59668	95	1
+CNCR_Insomnia_all	sleep	topaz_T	-0.59673	-0.0033306	0.5785	0.41245	1	0
+EAGLE_Eczema	immune	topaz_T	0.053465	0.0026872	0.17215	0.76045	17	0
+EGG_BW3_EUR	anthropometric	topaz_T	-0.037234	0.00083191	0.073542	0.61008	96	0
+GEFOS_Forearm	anthropometric	topaz_T	-0.86221				1	0
+GIANT_HEIGHT	anthropometric	topaz_T	-0.022066	0.00015815	0.018011	0.21796	1682	0
+IBD.EUR.Crohns_Disease	immune	topaz_T	0.037632	-0.00031586	0.057249	0.5077	157	0
+IBD.EUR.Inflammatory_Bowel_Disease	immune	topaz_T	0.0086949	-0.00020412	0.050917	0.87103	207	0
+IBD.EUR.Ulcerative_Colitis	immune	topaz_T	-0.012068	-0.00015178	0.082107	0.88842	81	0
+IGAP_Alzheimer	psychiatric/neuro	topaz_T	-0.0054383	0.0005858	0.10078	0.95061	54	0
+IMMUNOBASE_Systemic_lupus_erythematosus_hg19	immune	topaz_T	-0.12005	0.00032449	0.10341	0.25035	45	0
+Jones_et_al_2016_Chronotype	sleep	topaz_T	-0.14976	0.0008865	0.13406	0.26075	31	0
+Jones_et_al_2016_SleepDuration	sleep	topaz_T	0.21384	0.014231	0.4399	0.66652	3	0
+MAGIC_FastingGlucose	cardiometabolic	topaz_T	0.094274	0.0049441	0.1801	0.62248	16	1
+MAGNETIC_CH2.DB.ratio	cardiometabolic	topaz_T	-0.0943	-0.0043557	0.16073	0.57289	21	0
+MAGNETIC_HDL.C	cardiometabolic	topaz_T	0.0091818	0.00042819	0.12113	0.93821	38	-1
+MAGNETIC_IDL.TG	cardiometabolic	topaz_T	-0.066769	-0.0012218	0.095861	0.5023	55	1
+MAGNETIC_LDL.C	cardiometabolic	topaz_T	0.0087554	-0.0017481	0.097088	0.91502	53	1
+PGC_ADHD_EUR_2017	psychiatric/neuro	topaz_T	-0.18105	0.0066627	0.23653	0.4204	10	0
+RA_OKADA_TRANS_ETHNIC	immune	topaz_T	-0.015449	0.00088677	0.063531	0.79064	131	0
+SSGAC_Depressive_Symptoms	psychiatric/neuro	topaz_T	-0.15197	-0.016316	0.57751	0.86758	1	0
+SSGAC_Education_Years_Pooled	psychiatric/neuro	topaz_T	-0.020219	-0.00069511	0.052864	0.69506	190	0
+UKB_1160_Sleep_duration	sleep	topaz_T	0.0088778	-7.2011e-05	0.092377	0.91902	65	0
+UKB_1180_Morning_or_evening_person_chronotype	sleep	topaz_T	0.047344	-0.00010319	0.05823	0.41632	155	0
+UKB_1200_Sleeplessness_or_insomnia	sleep	topaz_T	0.00038518	-4.6114e-05	0.076432	0.996	95	0
+UKB_1807_Fathers_age_at_death	other	topaz_T	0.072141	0.0017783	0.13487	0.58988	29	0
+UKB_20002_1065_self_reported_hypertension	cardiometabolic	topaz_T	-0.022157	-0.00058799	0.034997	0.53769	428	1
+UKB_20002_1094_self_reported_deep_venous_thrombosis_dvt	thrombosis	topaz_T	0.30422	-0.0030503	0.21715	0.15757	11	0
+UKB_20002_1111_self_reported_asthma	immune	topaz_T	-0.064943	-0.00052315	0.05764	0.26455	158	0
+UKB_20002_1225_self_reported_hyperthyroidism_or_thyrotoxicosis	immune	topaz_T	-0.32237	-0.0033507	0.2206	0.15397	11	0
+UKB_20002_1226_self_reported_hypothyroidism_or_myxoedema	immune	topaz_T	-0.069287	-0.00017017	0.05548	0.21596	179	0
+UKB_20002_1261_self_reported_multiple_sclerosis	immune	topaz_T	-0.30654	0.0031293	0.58112	0.68851	1	0
+UKB_20002_1265_self_reported_migraine	psychiatric/neuro	topaz_T	-0.14122	0.0044546	0.22106	0.4984	13	0
+UKB_20002_1309_self_reported_osteoporosis	anthropometric	topaz_T	-0.41715	0.0080102	0.34096	0.20971	5	0
+UKB_20002_1313_self_reported_ankylosing_spondylitis	immune	topaz_T	0.41418	-0.0057515	0.58066	0.58404	1	0
+UKB_20002_1452_self_reported_eczema_or_dermatitis	immune	topaz_T	0.096441	0.00053706	0.16823	0.56849	18	0
+UKB_20002_1453_self_reported_psoriasis	immune	topaz_T	-0.067873	-0.0026535	0.17498	0.70886	18	0
+UKB_20002_1462_self_reported_crohns_disease	immune	topaz_T	0.056073	-0.01544	0.37031	0.84112	5	0
+UKB_20002_1463_self_reported_ulcerative_colitis	immune	topaz_T	-0.783	0.0099341	0.50586	0.12682	2	0
+UKB_20002_1464_self_reported_rheumatoid_arthritis	immune	topaz_T	-0.49023	0.004638	0.35134	0.16213	5	0
+UKB_20002_1466_self_reported_gout	cardiometabolic	topaz_T	0.12619	0.0020583	0.10051	0.21676	56	0
+UKB_20002_1473_self_reported_high_cholesterol	cardiometabolic	topaz_T	-0.014178	-0.00069368	0.051816	0.79364	195	1
+UKB_20016_Fluid_intelligence_score	psychiatric/neuro	topaz_T	0.00055651	-0.00017858	0.06026	0.9912	146	0
+UKB_20022_Birth_weight	anthropometric	topaz_T	-0.011713	0.00125	0.056262	0.81384	170	0
+UKB_20127_Neuroticism_score	psychiatric/neuro	topaz_T	0.019472	8.2796e-05	0.071805	0.78784	100	0
+UKB_21001_Body_mass_index_BMI	cardiometabolic	topaz_T	-0.0037371	-1.8831e-06	0.02362	0.86503	971	1
+UKB_23099_Body_fat_percentage	cardiometabolic	topaz_T	-0.027087	6.6469e-05	0.025713	0.29054	794	1
+UKB_2395_2_Hair_or_balding_pattern_Pattern_2	anthropometric	topaz_T	-0.021808	0.0073864	0.17568	0.86263	17	0
+UKB_2395_3_Hair_or_balding_pattern_Pattern_3	anthropometric	topaz_T	0.098988	0.00071026	0.17976	0.58988	19	0
+UKB_2395_4_Hair_or_balding_pattern_Pattern_4	anthropometric	topaz_T	0.012393	-0.00079338	0.04788	0.78084	229	0
+UKB_50_Standing_height	anthropometric	topaz_T	-0.011699	-2.9338e-05	0.012644	0.35733	3352	0
+UKB_6150_1_Vascular_or_heart_problems_diagnosed_by_doctor_Heart_attack	cardiometabolic	topaz_T	0.050344	-0.004427	0.16861	0.74805	18	1
+UKB_6152_5_diagnosed_by_doctor_Blood_clot_in_the_leg_DVT	thrombosis	topaz_T	0.2024	-0.0027112	0.19584	0.29414	13	0
+UKB_6152_7_diagnosed_by_doctor_Blood_clot_in_the_lung	thrombosis	topaz_T	0.30008	-0.0019607	0.29662	0.30466	6	0
+UKB_6152_8_diagnosed_by_doctor_Asthma	immune	topaz_T	-0.036888	-0.00091117	0.056884	0.52729	160	0
+UKB_6152_9_diagnosed_by_doctor_Hayfever_allergic_rhinitis_or_eczema	immune	topaz_T	0.026463	0.00077852	0.039397	0.5095	338	0
+pgc.scz2	psychiatric/neuro	topaz_T	0.047364	-0.00055901	0.041502	0.23855	304	0
+cardiometabolic (adverse-oriented, pooled)	cardiometabolic	topaz_T	-0.013046	-0.00022436	0.017348	0.46651	2663	1
+Astle_et_al_2016_Eosinophil_counts	blood cells	topaz_V	-0.021888	0.00032147	0.029414	0.45371	597	0
+Astle_et_al_2016_Granulocyte_count	blood cells	topaz_V	0.020923	-2.0708e-05	0.033952	0.54129	443	0
+Astle_et_al_2016_High_light_scatter_reticulocyte_count	blood cells	topaz_V	-0.014574	-0.00014414	0.025243	0.56129	849	0
+Astle_et_al_2016_Lymphocyte_counts	blood cells	topaz_V	0.021638	-6.8905e-06	0.028637	0.44571	645	0
+Astle_et_al_2016_Monocyte_count	blood cells	topaz_V	-0.0081584	0.00045867	0.031594	0.78644	536	0
+Astle_et_al_2016_Myeloid_white_cell_count	blood cells	topaz_V	0.015718	-3.3674e-05	0.033108	0.63027	466	0
+Astle_et_al_2016_Neutrophil_count	blood cells	topaz_V	0.01771	9.7324e-05	0.033836	0.61068	449	0
+Astle_et_al_2016_Platelet_count	blood cells	topaz_V	-0.012006	0.00035011	0.023684	0.60868	937	0
+Astle_et_al_2016_Red_blood_cell_count	blood cells	topaz_V	-0.014251	-8.6275e-05	0.025489	0.57988	818	0
+Astle_et_al_2016_Reticulocyte_count	blood cells	topaz_V	-0.013087	-0.00029681	0.025512	0.61608	842	0
+Astle_et_al_2016_Sum_basophil_neutrophil_counts	blood cells	topaz_V	0.025446	0.00010909	0.033966	0.46031	447	0
+Astle_et_al_2016_Sum_eosinophil_basophil_counts	blood cells	topaz_V	-0.024839	0.00084712	0.030111	0.39352	577	0
+Astle_et_al_2016_Sum_neutrophil_eosinophil_counts	blood cells	topaz_V	0.018372	-0.00019151	0.033861	0.59588	444	0
+Astle_et_al_2016_White_blood_cell_count	blood cells	topaz_V	0.011637	0.00014191	0.029633	0.70346	586	0
+BCAC_ER_negative_BreastCancer_EUR	other	topaz_V	-0.09284	-0.0018257	0.10458	0.38792	47	0
+BCAC_ER_positive_BreastCancer_EUR	other	topaz_V	-0.50629	-0.0065329	0.27597	0.074	7	0
+BCAC_Overall_BreastCancer_EUR	other	topaz_V	-0.054997	-0.001567	0.085537	0.5219	71	0
+CARDIoGRAM_C4D_CAD_ADDITIVE	cardiometabolic	topaz_V	-0.036873	-0.00043528	0.074369	0.62907	95	1
+CNCR_Insomnia_all	sleep	topaz_V	0.60307	0.00672	0.5704	0.38988	1	0
+EAGLE_Eczema	immune	topaz_V	-0.1387	7.065e-05	0.17406	0.41792	17	0
+EGG_BW3_EUR	anthropometric	topaz_V	-0.10417	-0.00062464	0.074558	0.16877	96	0
+GEFOS_Forearm	anthropometric	topaz_V	0.94101				1	0
+GIANT_HEIGHT	anthropometric	topaz_V	-0.01091	0.00014847	0.017803	0.54529	1682	0
+IBD.EUR.Crohns_Disease	immune	topaz_V	-0.01984	-0.00078288	0.058538	0.75625	157	0
+IBD.EUR.Inflammatory_Bowel_Disease	immune	topaz_V	-0.014245	-0.00090682	0.051617	0.80744	207	0
+IBD.EUR.Ulcerative_Colitis	immune	topaz_V	-0.018765	-0.0019488	0.082856	0.83903	81	0
+IGAP_Alzheimer	psychiatric/neuro	topaz_V	-0.19124	-0.00034812	0.0998	0.053989	54	0
+IMMUNOBASE_Systemic_lupus_erythematosus_hg19	immune	topaz_V	-0.0029349	-0.0011792	0.10797	0.9866	45	0
+Jones_et_al_2016_Chronotype	sleep	topaz_V	-0.10696	-0.00043912	0.13562	0.44491	31	0
+Jones_et_al_2016_SleepDuration	sleep	topaz_V	-0.0030225	0.006843	0.43483	0.9818	3	0
+MAGIC_FastingGlucose	cardiometabolic	topaz_V	0.14329	0.0013322	0.18908	0.45551	16	1
+MAGNETIC_CH2.DB.ratio	cardiometabolic	topaz_V	-0.081695	0.0016332	0.16478	0.60188	21	0
+MAGNETIC_HDL.C	cardiometabolic	topaz_V	0.023199	-0.00071153	0.1215	0.84503	38	-1
+MAGNETIC_IDL.TG	cardiometabolic	topaz_V	0.036077	-0.0015806	0.095392	0.70006	55	1
+MAGNETIC_LDL.C	cardiometabolic	topaz_V	0.037827	-0.0029621	0.097916	0.68726	53	1
+PGC_ADHD_EUR_2017	psychiatric/neuro	topaz_V	-0.078596	-0.0072604	0.2431	0.7706	10	0
+RA_OKADA_TRANS_ETHNIC	immune	topaz_V	-0.014393	-6.1112e-05	0.063905	0.82763	131	0
+SSGAC_Depressive_Symptoms	psychiatric/neuro	topaz_V	0.049298	0.026029	0.56747	0.97378	1	0
+SSGAC_Education_Years_Pooled	psychiatric/neuro	topaz_V	0.0036616	-0.001016	0.052707	0.93141	190	0
+UKB_1160_Sleep_duration	sleep	topaz_V	0.15161	0.0011237	0.090667	0.095381	65	0
+UKB_1180_Morning_or_evening_person_chronotype	sleep	topaz_V	0.04914	0.00038346	0.059292	0.41152	155	0
+UKB_1200_Sleeplessness_or_insomnia	sleep	topaz_V	0.047708	-0.001016	0.075413	0.5221	95	0
+UKB_1807_Fathers_age_at_death	other	topaz_V	-0.018446	0.0026111	0.13926	0.87802	29	0
+UKB_20002_1065_self_reported_hypertension	cardiometabolic	topaz_V	-0.06549	-0.00012763	0.034966	0.063587	428	1
+UKB_20002_1094_self_reported_deep_venous_thrombosis_dvt	thrombosis	topaz_V	-0.082473	0.0041911	0.21277	0.67786	11	0
+UKB_20002_1111_self_reported_asthma	immune	topaz_V	-0.041117	-0.0010166	0.059717	0.4987	158	0
+UKB_20002_1225_self_reported_hyperthyroidism_or_thyrotoxicosis	immune	topaz_V	-0.13296	-0.0021677	0.22021	0.55829	11	0
+UKB_20002_1226_self_reported_hypothyroidism_or_myxoedema	immune	topaz_V	-0.0096486	0.0010394	0.054259	0.84923	179	0
+UKB_20002_1261_self_reported_multiple_sclerosis	immune	topaz_V	-0.24483	0.0026693	0.57549	0.7548	1	0
+UKB_20002_1265_self_reported_migraine	psychiatric/neuro	topaz_V	0.35076	0.0020263	0.21821	0.1086	13	0
+UKB_20002_1309_self_reported_osteoporosis	anthropometric	topaz_V	0.01555	-0.00078529	0.35427	0.96239	5	0
+UKB_20002_1313_self_reported_ankylosing_spondylitis	immune	topaz_V	0.83135	-0.0082083	0.58645	0.17049	1	0
+UKB_20002_1452_self_reported_eczema_or_dermatitis	immune	topaz_V	0.089533	0.00047105	0.16633	0.59668	18	0
+UKB_20002_1453_self_reported_psoriasis	immune	topaz_V	0.10708	-0.0057222	0.17954	0.53289	18	0
+UKB_20002_1462_self_reported_crohns_disease	immune	topaz_V	0.27239	0.0028843	0.37249	0.46251	5	0
+UKB_20002_1463_self_reported_ulcerative_colitis	immune	topaz_V	-0.037172	-0.0050228	0.50027	0.95376	2	0
+UKB_20002_1464_self_reported_rheumatoid_arthritis	immune	topaz_V	-0.22275	0.0011431	0.35657	0.51544	5	0
+UKB_20002_1466_self_reported_gout	cardiometabolic	topaz_V	0.12339	-0.001554	0.098821	0.20136	56	0
+UKB_20002_1473_self_reported_high_cholesterol	cardiometabolic	topaz_V	0.039673	-0.0020786	0.052768	0.43151	195	1
+UKB_20016_Fluid_intelligence_score	psychiatric/neuro	topaz_V	0.06275	-0.00049439	0.060979	0.29854	146	0
+UKB_20022_Birth_weight	anthropometric	topaz_V	-0.098796	-0.00014899	0.055311	0.072785	170	0
+UKB_20127_Neuroticism_score	psychiatric/neuro	topaz_V	-0.077097	0.00019464	0.072476	0.28674	100	0
+UKB_21001_Body_mass_index_BMI	cardiometabolic	topaz_V	0.013534	0.00026206	0.022782	0.55929	971	1
+UKB_23099_Body_fat_percentage	cardiometabolic	topaz_V	0.026586	0.00018933	0.025677	0.30894	794	1
+UKB_2395_2_Hair_or_balding_pattern_Pattern_2	anthropometric	topaz_V	-0.13927	0.0075247	0.17529	0.39312	17	0
+UKB_2395_3_Hair_or_balding_pattern_Pattern_3	anthropometric	topaz_V	0.11105	0.001319	0.17176	0.5219	19	0
+UKB_2395_4_Hair_or_balding_pattern_Pattern_4	anthropometric	topaz_V	0.077093	-0.00050302	0.049025	0.11618	229	0
+UKB_50_Standing_height	anthropometric	topaz_V	-0.00579	0.00010729	0.012654	0.65667	3352	0
+UKB_6150_1_Vascular_or_heart_problems_diagnosed_by_doctor_Heart_attack	cardiometabolic	topaz_V	-0.058362	-0.00236	0.17162	0.74545	18	1
+UKB_6152_5_diagnosed_by_doctor_Blood_clot_in_the_leg_DVT	thrombosis	topaz_V	-0.08004	9.3762e-05	0.19455	0.68406	13	0
+UKB_6152_7_diagnosed_by_doctor_Blood_clot_in_the_lung	thrombosis	topaz_V	-0.016325	0.00018909	0.29456	0.95419	6	0
+UKB_6152_8_diagnosed_by_doctor_Asthma	immune	topaz_V	-0.040162	-0.00084043	0.059054	0.4967	160	0
+UKB_6152_9_diagnosed_by_doctor_Hayfever_allergic_rhinitis_or_eczema	immune	topaz_V	-0.010076	8.7911e-05	0.039413	0.79544	338	0
+pgc.scz2	psychiatric/neuro	topaz_V	0.011526	0.00023231	0.042227	0.79044	304	0
+cardiometabolic (adverse-oriented, pooled)	cardiometabolic	topaz_V	0.005559	-0.00012472	0.017325	0.74205	2663	1
+Astle_et_al_2016_Eosinophil_counts	blood cells	da_z	-0.0047686	0.00033503	0.031824	0.86963	597	0
+Astle_et_al_2016_Granulocyte_count	blood cells	da_z	-0.021186	-7.9433e-06	0.036934	0.56309	443	0
+Astle_et_al_2016_High_light_scatter_reticulocyte_count	blood cells	da_z	-0.021885	-0.00043195	0.026262	0.41472	849	0
+Astle_et_al_2016_Lymphocyte_counts	blood cells	da_z	-0.047766	0.00054744	0.030062	0.10678	645	0
+Astle_et_al_2016_Monocyte_count	blood cells	da_z	-0.059678	0.00020242	0.032568	0.064187	536	0
+Astle_et_al_2016_Myeloid_white_cell_count	blood cells	da_z	-0.046684	-0.00015722	0.036201	0.19496	466	0
+Astle_et_al_2016_Neutrophil_count	blood cells	da_z	-0.0021464	-1.5782e-05	0.036799	0.95541	449	0
+Astle_et_al_2016_Platelet_count	blood cells	da_z	-0.059222	0.00028581	0.024678	0.017397	937	0
+Astle_et_al_2016_Red_blood_cell_count	blood cells	da_z	0.015247	0.00054423	0.02628	0.56569	818	0
+Astle_et_al_2016_Reticulocyte_count	blood cells	da_z	-0.022225	-0.00019793	0.02627	0.39772	842	0
+Astle_et_al_2016_Sum_basophil_neutrophil_counts	blood cells	da_z	-0.0011276	9.3905e-05	0.036842	0.97381	447	0
+Astle_et_al_2016_Sum_eosinophil_basophil_counts	blood cells	da_z	-0.031159	0.00075717	0.032595	0.31914	577	0
+Astle_et_al_2016_Sum_neutrophil_eosinophil_counts	blood cells	da_z	-0.013792	-5.0289e-05	0.036943	0.70586	444	0
+Astle_et_al_2016_White_blood_cell_count	blood cells	da_z	-0.030829	0.00015114	0.031986	0.33093	586	0
+BCAC_ER_negative_BreastCancer_EUR	other	da_z	-0.15337	-0.0011655	0.10734	0.16057	47	0
+BCAC_ER_positive_BreastCancer_EUR	other	da_z	-0.14446	0.0059126	0.28272	0.5946	7	0
+BCAC_Overall_BreastCancer_EUR	other	da_z	-0.029534	-0.001361	0.086936	0.75105	71	0
+CARDIoGRAM_C4D_CAD_ADDITIVE	cardiometabolic	da_z	0.01351	-0.0005474	0.078547	0.85163	95	1
+CNCR_Insomnia_all	sleep	da_z	0.026684	0.0018231	0.57849	0.97197	1	0
+EAGLE_Eczema	immune	da_z	0.0039325	-0.0001718	0.17528	0.9824	17	0
+EGG_BW3_EUR	anthropometric	da_z	-0.00051016	0.0011388	0.076067	0.9812	96	0
+GEFOS_Forearm	anthropometric	da_z	-0.7765				1	0
+GIANT_HEIGHT	anthropometric	da_z	-0.012174	0.00019086	0.018912	0.5125	1682	0
+IBD.EUR.Crohns_Disease	immune	da_z	0.006336	0.0006802	0.059559	0.92521	157	0
+IBD.EUR.Inflammatory_Bowel_Disease	immune	da_z	-0.026653	-0.0002236	0.053787	0.62028	207	0
+IBD.EUR.Ulcerative_Colitis	immune	da_z	-0.06249	-0.00035706	0.085638	0.46151	81	0
+IGAP_Alzheimer	psychiatric/neuro	da_z	-0.072117	-0.0020219	0.10288	0.4879	54	0
+IMMUNOBASE_Systemic_lupus_erythematosus_hg19	immune	da_z	0.012285	-0.0004771	0.10963	0.90262	45	0
+Jones_et_al_2016_Chronotype	sleep	da_z	-0.27757	0.0022554	0.14327	0.05219	31	0
+Jones_et_al_2016_SleepDuration	sleep	da_z	0.34861	0.015323	0.43926	0.47757	3	0
+MAGIC_FastingGlucose	cardiometabolic	da_z	0.01086	0.0035903	0.19519	0.96841	16	1
+MAGNETIC_CH2.DB.ratio	cardiometabolic	da_z	0.035311	0.00030647	0.16906	0.83323	21	0
+MAGNETIC_HDL.C	cardiometabolic	da_z	0.013191	0.0002204	0.12814	0.91902	38	-1
+MAGNETIC_IDL.TG	cardiometabolic	da_z	-0.12538	0.0009922	0.10087	0.20976	55	1
+MAGNETIC_LDL.C	cardiometabolic	da_z	-0.018818	-0.00046571	0.10289	0.85663	53	1
+PGC_ADHD_EUR_2017	psychiatric/neuro	da_z	-0.16946	-0.0015776	0.24148	0.4798	10	0
+RA_OKADA_TRANS_ETHNIC	immune	da_z	-0.027682	-0.00037951	0.068231	0.67946	131	0
+SSGAC_Depressive_Symptoms	psychiatric/neuro	da_z	0.038023	0.012136	0.57532	0.97431	1	0
+SSGAC_Education_Years_Pooled	psychiatric/neuro	da_z	-0.021623	-0.0015897	0.05578	0.72186	190	0
+UKB_1160_Sleep_duration	sleep	da_z	0.16405	0.000652	0.094264	0.082184	65	0
+UKB_1180_Morning_or_evening_person_chronotype	sleep	da_z	0.15201	1.1223e-05	0.060367	0.013197	155	0
+UKB_1200_Sleeplessness_or_insomnia	sleep	da_z	0.0048045	0.0009185	0.081485	0.96421	95	0
+UKB_1807_Fathers_age_at_death	other	da_z	0.016467	0.00282	0.1421	0.92521	29	0
+UKB_20002_1065_self_reported_hypertension	cardiometabolic	da_z	-0.04908	-0.00040829	0.036258	0.17676	428	1
+UKB_20002_1094_self_reported_deep_venous_thrombosis_dvt	thrombosis	da_z	-0.017892	-0.0015859	0.2128	0.93541	11	0
+UKB_20002_1111_self_reported_asthma	immune	da_z	-0.067649	0.00011176	0.060224	0.26195	158	0
+UKB_20002_1225_self_reported_hyperthyroidism_or_thyrotoxicosis	immune	da_z	-0.21356	-0.0047304	0.22324	0.35513	11	0
+UKB_20002_1226_self_reported_hypothyroidism_or_myxoedema	immune	da_z	-0.11951	0.00015504	0.057732	0.040592	179	0
+UKB_20002_1261_self_reported_multiple_sclerosis	immune	da_z	-0.3936	0.013543	0.58579	0.60942	1	0
+UKB_20002_1265_self_reported_migraine	psychiatric/neuro	da_z	-0.079992	0.0041227	0.22175	0.7108	13	0
+UKB_20002_1309_self_reported_osteoporosis	anthropometric	da_z	-0.33398	0.0011484	0.36511	0.35996	5	0
+UKB_20002_1313_self_reported_ankylosing_spondylitis	immune	da_z	0.086482	-0.011211	0.586	0.90982	1	0
+UKB_20002_1452_self_reported_eczema_or_dermatitis	immune	da_z	-0.00017612	0.0039943	0.1717	0.9858	18	0
+UKB_20002_1453_self_reported_psoriasis	immune	da_z	0.029747	-0.0022163	0.18329	0.86103	18	0
+UKB_20002_1462_self_reported_crohns_disease	immune	da_z	0.050503	-0.009593	0.37621	0.86355	5	0
+UKB_20002_1463_self_reported_ulcerative_colitis	immune	da_z	0.11032	-0.00054977	0.49944	0.83838	2	0
+UKB_20002_1464_self_reported_rheumatoid_arthritis	immune	da_z	-0.54885	0.00038252	0.36282	0.13389	5	0
+UKB_20002_1466_self_reported_gout	cardiometabolic	da_z	0.027795	-0.0001742	0.1046	0.78124	56	0
+UKB_20002_1473_self_reported_high_cholesterol	cardiometabolic	da_z	-0.037134	-0.0005428	0.054185	0.4931	195	1
+UKB_20016_Fluid_intelligence_score	psychiatric/neuro	da_z	0.03486	-0.0017361	0.063796	0.56809	146	0
+UKB_20022_Birth_weight	anthropometric	da_z	-0.044637	0.00084691	0.058019	0.43131	170	0
+UKB_20127_Neuroticism_score	psychiatric/neuro	da_z	-0.0084568	0.00047776	0.072705	0.90422	100	0
+UKB_21001_Body_mass_index_BMI	cardiometabolic	da_z	0.0064863	-0.00032872	0.02469	0.77325	971	1
+UKB_23099_Body_fat_percentage	cardiometabolic	da_z	0.0061606	-0.00029259	0.027163	0.80644	794	1
+UKB_2395_2_Hair_or_balding_pattern_Pattern_2	anthropometric	da_z	-0.16385	0.0065067	0.18191	0.33973	17	0
+UKB_2395_3_Hair_or_balding_pattern_Pattern_3	anthropometric	da_z	-0.056723	-0.001444	0.1806	0.76005	19	0
+UKB_2395_4_Hair_or_balding_pattern_Pattern_4	anthropometric	da_z	0.031777	-0.00013194	0.051595	0.53269	229	0
+UKB_50_Standing_height	anthropometric	da_z	-0.0050746	-2.7838e-05	0.013352	0.69366	3352	0
+UKB_6150_1_Vascular_or_heart_problems_diagnosed_by_doctor_Heart_attack	cardiometabolic	da_z	0.0072758	-0.0033984	0.17974	0.95021	18	1
+UKB_6152_5_diagnosed_by_doctor_Blood_clot_in_the_leg_DVT	thrombosis	da_z	-0.040101	-0.0012743	0.19262	0.83603	13	0
+UKB_6152_7_diagnosed_by_doctor_Blood_clot_in_the_lung	thrombosis	da_z	0.075926	-0.0047132	0.2973	0.77956	6	0
+UKB_6152_8_diagnosed_by_doctor_Asthma	immune	da_z	-0.036487	-0.00026743	0.059683	0.54209	160	0
+UKB_6152_9_diagnosed_by_doctor_Hayfever_allergic_rhinitis_or_eczema	immune	da_z	-0.01397	0.00058536	0.041589	0.73025	338	0
+pgc.scz2	psychiatric/neuro	da_z	0.04256	-0.00050591	0.043821	0.32054	304	0
+cardiometabolic (adverse-oriented, pooled)	cardiometabolic	da_z	-0.0089612	-0.00034004	0.018258	0.62887	2663	1

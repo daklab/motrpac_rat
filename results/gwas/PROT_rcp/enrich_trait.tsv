@@ -1,0 +1,345 @@
+trait	group	ranking	z	p	n_case	q
+Astle_et_al_2016_Eosinophil_counts	blood cells	topaz	1.7745	0.075982	59	0.76203
+Astle_et_al_2016_Eosinophil_counts	blood cells	topaz_S	0.292	0.77029	59	0.99506
+Astle_et_al_2016_Eosinophil_counts	blood cells	topaz_O	-0.26707	0.78941	59	0.94834
+Astle_et_al_2016_Eosinophil_counts	blood cells	topaz_T	1.5876	0.11237	59	0.94604
+Astle_et_al_2016_Eosinophil_counts	blood cells	topaz_V	0.47171	0.63713	59	0.85615
+Astle_et_al_2016_Eosinophil_counts	blood cells	da_z	0.3378	0.73551	59	0.8927
+Astle_et_al_2016_Eosinophil_counts	blood cells	da_sig	1.4129	0.15767	59	0.84748
+Astle_et_al_2016_Eosinophil_counts	blood cells	communality	-0.50872	0.61095	59	0.83913
+Astle_et_al_2016_Granulocyte_count	blood cells	topaz	-0.78333	0.43344	85	0.94771
+Astle_et_al_2016_Granulocyte_count	blood cells	topaz_S	-0.075978	0.93944	85	0.99734
+Astle_et_al_2016_Granulocyte_count	blood cells	topaz_O	-0.53567	0.59218	85	0.92776
+Astle_et_al_2016_Granulocyte_count	blood cells	topaz_T	-0.80924	0.41837	85	0.94604
+Astle_et_al_2016_Granulocyte_count	blood cells	topaz_V	-1.9145	0.055554	85	0.64335
+Astle_et_al_2016_Granulocyte_count	blood cells	da_z	0.35387	0.72343	85	0.8927
+Astle_et_al_2016_Granulocyte_count	blood cells	da_sig	-0.80444	0.42114	85	0.85671
+Astle_et_al_2016_Granulocyte_count	blood cells	communality	-0.85107	0.39473	85	0.83913
+Astle_et_al_2016_High_light_scatter_reticulocyte_count	blood cells	topaz	-1.4132	0.1576	92	0.76203
+Astle_et_al_2016_High_light_scatter_reticulocyte_count	blood cells	topaz_S	0.038826	0.96903	92	0.99734
+Astle_et_al_2016_High_light_scatter_reticulocyte_count	blood cells	topaz_O	0.060415	0.95182	92	0.97449
+Astle_et_al_2016_High_light_scatter_reticulocyte_count	blood cells	topaz_T	-1.4951	0.13489	92	0.94604
+Astle_et_al_2016_High_light_scatter_reticulocyte_count	blood cells	topaz_V	0.25196	0.80107	92	0.94215
+Astle_et_al_2016_High_light_scatter_reticulocyte_count	blood cells	da_z	-0.8613	0.38907	92	0.82908
+Astle_et_al_2016_High_light_scatter_reticulocyte_count	blood cells	da_sig	-1.887	0.059159	92	0.84748
+Astle_et_al_2016_High_light_scatter_reticulocyte_count	blood cells	communality	0.49131	0.6232	92	0.83913
+Astle_et_al_2016_Lymphocyte_counts	blood cells	topaz	-2.197	0.02802	56	0.76203
+Astle_et_al_2016_Lymphocyte_counts	blood cells	topaz_S	-0.85235	0.39402	56	0.905
+Astle_et_al_2016_Lymphocyte_counts	blood cells	topaz_O	-0.17134	0.86396	56	0.95257
+Astle_et_al_2016_Lymphocyte_counts	blood cells	topaz_T	-1.4139	0.15739	56	0.94604
+Astle_et_al_2016_Lymphocyte_counts	blood cells	topaz_V	-0.50375	0.61444	56	0.85615
+Astle_et_al_2016_Lymphocyte_counts	blood cells	da_z	-0.8329	0.4049	56	0.82908
+Astle_et_al_2016_Lymphocyte_counts	blood cells	da_sig	-1.5319	0.12554	56	0.84748
+Astle_et_al_2016_Lymphocyte_counts	blood cells	communality	-1.7754	0.075839	56	0.82194
+Astle_et_al_2016_Monocyte_count	blood cells	topaz	-0.14432	0.88525	71	0.94771
+Astle_et_al_2016_Monocyte_count	blood cells	topaz_S	0.61812	0.53649	71	0.905
+Astle_et_al_2016_Monocyte_count	blood cells	topaz_O	0.22286	0.82364	71	0.94834
+Astle_et_al_2016_Monocyte_count	blood cells	topaz_T	-0.32225	0.74727	71	0.94604
+Astle_et_al_2016_Monocyte_count	blood cells	topaz_V	-1.0664	0.28626	71	0.7633
+Astle_et_al_2016_Monocyte_count	blood cells	da_z	0.3876	0.69831	71	0.8927
+Astle_et_al_2016_Monocyte_count	blood cells	da_sig	2.0778	0.037727	71	0.84748
+Astle_et_al_2016_Monocyte_count	blood cells	communality	-0.096701	0.92296	71	0.96564
+Astle_et_al_2016_Myeloid_white_cell_count	blood cells	topaz	-0.3153	0.75254	91	0.94771
+Astle_et_al_2016_Myeloid_white_cell_count	blood cells	topaz_S	0.4259	0.67018	91	0.96059
+Astle_et_al_2016_Myeloid_white_cell_count	blood cells	topaz_O	-0.56718	0.5706	91	0.92776
+Astle_et_al_2016_Myeloid_white_cell_count	blood cells	topaz_T	-0.51365	0.60749	91	0.94604
+Astle_et_al_2016_Myeloid_white_cell_count	blood cells	topaz_V	-1.1636	0.2446	91	0.7633
+Astle_et_al_2016_Myeloid_white_cell_count	blood cells	da_z	1.2302	0.21861	91	0.72308
+Astle_et_al_2016_Myeloid_white_cell_count	blood cells	da_sig	0.54785	0.58379	91	0.85671
+Astle_et_al_2016_Myeloid_white_cell_count	blood cells	communality	0.28173	0.77815	91	0.89338
+Astle_et_al_2016_Neutrophil_count	blood cells	topaz	0.00083764	0.99933	82	0.99933
+Astle_et_al_2016_Neutrophil_count	blood cells	topaz_S	1.1953	0.23196	82	0.84383
+Astle_et_al_2016_Neutrophil_count	blood cells	topaz_O	0.78837	0.43048	82	0.92776
+Astle_et_al_2016_Neutrophil_count	blood cells	topaz_T	-0.25255	0.80061	82	0.94604
+Astle_et_al_2016_Neutrophil_count	blood cells	topaz_V	-1.0326	0.30177	82	0.7633
+Astle_et_al_2016_Neutrophil_count	blood cells	da_z	1.2958	0.19506	82	0.72308
+Astle_et_al_2016_Neutrophil_count	blood cells	da_sig	0.64243	0.52059	82	0.85671
+Astle_et_al_2016_Neutrophil_count	blood cells	communality	-0.2399	0.81041	82	0.89353
+Astle_et_al_2016_Platelet_count	blood cells	topaz	-1.4765	0.13982	106	0.76203
+Astle_et_al_2016_Platelet_count	blood cells	topaz_S	-0.77192	0.44016	106	0.905
+Astle_et_al_2016_Platelet_count	blood cells	topaz_O	0.10481	0.91653	106	0.96124
+Astle_et_al_2016_Platelet_count	blood cells	topaz_T	-1.6005	0.10949	106	0.94604
+Astle_et_al_2016_Platelet_count	blood cells	topaz_V	-1.3316	0.18299	106	0.75198
+Astle_et_al_2016_Platelet_count	blood cells	da_z	-0.58717	0.55709	106	0.8927
+Astle_et_al_2016_Platelet_count	blood cells	da_sig	-0.80129	0.42296	106	0.85671
+Astle_et_al_2016_Platelet_count	blood cells	communality	-1.4138	0.15743	106	0.83913
+Astle_et_al_2016_Red_blood_cell_count	blood cells	topaz	1.2708	0.2038	90	0.76203
+Astle_et_al_2016_Red_blood_cell_count	blood cells	topaz_S	0.54028	0.589	90	0.93804
+Astle_et_al_2016_Red_blood_cell_count	blood cells	topaz_O	0.25494	0.79877	90	0.94834
+Astle_et_al_2016_Red_blood_cell_count	blood cells	topaz_T	0.23029	0.81787	90	0.94604
+Astle_et_al_2016_Red_blood_cell_count	blood cells	topaz_V	0.081789	0.93481	90	0.95443
+Astle_et_al_2016_Red_blood_cell_count	blood cells	da_z	0.54067	0.58873	90	0.8927
+Astle_et_al_2016_Red_blood_cell_count	blood cells	da_sig	0.92088	0.35711	90	0.85671
+Astle_et_al_2016_Red_blood_cell_count	blood cells	communality	-1.2634	0.20646	90	0.83913
+Astle_et_al_2016_Reticulocyte_count	blood cells	topaz	-0.1981	0.84296	106	0.94771
+Astle_et_al_2016_Reticulocyte_count	blood cells	topaz_S	1.6575	0.097422	106	0.69819
+Astle_et_al_2016_Reticulocyte_count	blood cells	topaz_O	1.2231	0.22128	106	0.92776
+Astle_et_al_2016_Reticulocyte_count	blood cells	topaz_T	-0.20697	0.83603	106	0.94604
+Astle_et_al_2016_Reticulocyte_count	blood cells	topaz_V	0.74387	0.45696	106	0.85319
+Astle_et_al_2016_Reticulocyte_count	blood cells	da_z	0.64363	0.51981	106	0.8927
+Astle_et_al_2016_Reticulocyte_count	blood cells	da_sig	-0.98784	0.32323	106	0.85671
+Astle_et_al_2016_Reticulocyte_count	blood cells	communality	1.7395	0.081951	106	0.82194
+Astle_et_al_2016_Sum_basophil_neutrophil_counts	blood cells	topaz	-0.13688	0.89112	84	0.94771
+Astle_et_al_2016_Sum_basophil_neutrophil_counts	blood cells	topaz_S	1.099	0.27179	84	0.84383
+Astle_et_al_2016_Sum_basophil_neutrophil_counts	blood cells	topaz_O	0.59918	0.54905	84	0.92776
+Astle_et_al_2016_Sum_basophil_neutrophil_counts	blood cells	topaz_T	-0.30527	0.76016	84	0.94604
+Astle_et_al_2016_Sum_basophil_neutrophil_counts	blood cells	topaz_V	-1.3036	0.19237	84	0.75198
+Astle_et_al_2016_Sum_basophil_neutrophil_counts	blood cells	da_z	1.4108	0.15831	84	0.72308
+Astle_et_al_2016_Sum_basophil_neutrophil_counts	blood cells	da_sig	0.67143	0.50195	84	0.85671
+Astle_et_al_2016_Sum_basophil_neutrophil_counts	blood cells	communality	-0.46214	0.64398	84	0.83913
+Astle_et_al_2016_Sum_eosinophil_basophil_counts	blood cells	topaz	1.2979	0.19433	58	0.76203
+Astle_et_al_2016_Sum_eosinophil_basophil_counts	blood cells	topaz_S	0.1108	0.91177	58	0.99734
+Astle_et_al_2016_Sum_eosinophil_basophil_counts	blood cells	topaz_O	-1.0013	0.3167	58	0.92776
+Astle_et_al_2016_Sum_eosinophil_basophil_counts	blood cells	topaz_T	1.1405	0.25407	58	0.94604
+Astle_et_al_2016_Sum_eosinophil_basophil_counts	blood cells	topaz_V	-0.663	0.50733	58	0.85319
+Astle_et_al_2016_Sum_eosinophil_basophil_counts	blood cells	da_z	0.0047504	0.99621	58	0.99621
+Astle_et_al_2016_Sum_eosinophil_basophil_counts	blood cells	da_sig	0.46649	0.64087	58	0.85671
+Astle_et_al_2016_Sum_eosinophil_basophil_counts	blood cells	communality	-0.83476	0.40385	58	0.83913
+Astle_et_al_2016_Sum_neutrophil_eosinophil_counts	blood cells	topaz	-0.67013	0.50278	88	0.94771
+Astle_et_al_2016_Sum_neutrophil_eosinophil_counts	blood cells	topaz_S	0.36407	0.71581	88	0.99289
+Astle_et_al_2016_Sum_neutrophil_eosinophil_counts	blood cells	topaz_O	0.13112	0.89568	88	0.96124
+Astle_et_al_2016_Sum_neutrophil_eosinophil_counts	blood cells	topaz_T	-0.89308	0.37181	88	0.94604
+Astle_et_al_2016_Sum_neutrophil_eosinophil_counts	blood cells	topaz_V	-1.3806	0.16741	88	0.75198
+Astle_et_al_2016_Sum_neutrophil_eosinophil_counts	blood cells	da_z	0.59896	0.5492	88	0.8927
+Astle_et_al_2016_Sum_neutrophil_eosinophil_counts	blood cells	da_sig	-0.38954	0.69688	88	0.85671
+Astle_et_al_2016_Sum_neutrophil_eosinophil_counts	blood cells	communality	-0.59583	0.55129	88	0.83913
+Astle_et_al_2016_White_blood_cell_count	blood cells	topaz	-0.14335	0.88601	98	0.94771
+Astle_et_al_2016_White_blood_cell_count	blood cells	topaz_S	0.27048	0.78679	98	0.99506
+Astle_et_al_2016_White_blood_cell_count	blood cells	topaz_O	-1.2474	0.21226	98	0.92776
+Astle_et_al_2016_White_blood_cell_count	blood cells	topaz_T	-0.12286	0.90222	98	0.96989
+Astle_et_al_2016_White_blood_cell_count	blood cells	topaz_V	-1.9115	0.055935	98	0.64335
+Astle_et_al_2016_White_blood_cell_count	blood cells	da_z	0.96945	0.33232	98	0.82908
+Astle_et_al_2016_White_blood_cell_count	blood cells	da_sig	1.3168	0.1879	98	0.85671
+Astle_et_al_2016_White_blood_cell_count	blood cells	communality	-1.1052	0.26906	98	0.83913
+BCAC_Overall_BreastCancer_EUR	other	topaz	0.53357	0.59364	3	0.94771
+BCAC_Overall_BreastCancer_EUR	other	topaz_S	0.80403	0.42138	3	0.905
+BCAC_Overall_BreastCancer_EUR	other	topaz_O	-0.48834	0.62531	3	0.92776
+BCAC_Overall_BreastCancer_EUR	other	topaz_T	0.062862	0.94988	3	0.97249
+BCAC_Overall_BreastCancer_EUR	other	topaz_V	-0.13047	0.89619	3	0.95443
+BCAC_Overall_BreastCancer_EUR	other	da_z	-0.84699	0.397	3	0.82908
+BCAC_Overall_BreastCancer_EUR	other	da_sig	-0.65787	0.51062	3	0.85671
+BCAC_Overall_BreastCancer_EUR	other	communality	0.79937	0.42407	3	0.83913
+CARDIoGRAM_C4D_CAD_ADDITIVE	cardiometabolic	topaz	0.36067	0.71835	33	0.94771
+CARDIoGRAM_C4D_CAD_ADDITIVE	cardiometabolic	topaz_S	0.92577	0.35456	33	0.905
+CARDIoGRAM_C4D_CAD_ADDITIVE	cardiometabolic	topaz_O	-1.0982	0.27211	33	0.92776
+CARDIoGRAM_C4D_CAD_ADDITIVE	cardiometabolic	topaz_T	0.023304	0.98141	33	0.98141
+CARDIoGRAM_C4D_CAD_ADDITIVE	cardiometabolic	topaz_V	0.29543	0.76767	33	0.94215
+CARDIoGRAM_C4D_CAD_ADDITIVE	cardiometabolic	da_z	0.27671	0.782	33	0.90881
+CARDIoGRAM_C4D_CAD_ADDITIVE	cardiometabolic	da_sig	1.1673	0.24309	33	0.85671
+CARDIoGRAM_C4D_CAD_ADDITIVE	cardiometabolic	communality	0.9971	0.31872	33	0.83913
+EGG_BW3_EUR	anthropometric	topaz	-0.24268	0.80826	23	0.94771
+EGG_BW3_EUR	anthropometric	topaz_S	-0.20583	0.83692	23	0.99734
+EGG_BW3_EUR	anthropometric	topaz_O	-1.0281	0.30392	23	0.92776
+EGG_BW3_EUR	anthropometric	topaz_T	-0.56957	0.56897	23	0.94604
+EGG_BW3_EUR	anthropometric	topaz_V	0.23954	0.81069	23	0.94215
+EGG_BW3_EUR	anthropometric	da_z	-1.2475	0.2122	23	0.72308
+EGG_BW3_EUR	anthropometric	da_sig	-0.47802	0.63264	23	0.85671
+EGG_BW3_EUR	anthropometric	communality	0.80979	0.41806	23	0.83913
+GIANT_HEIGHT	anthropometric	topaz	0.12108	0.90363	79	0.94771
+GIANT_HEIGHT	anthropometric	topaz_S	0.70886	0.47841	79	0.905
+GIANT_HEIGHT	anthropometric	topaz_O	-0.56979	0.56882	79	0.92776
+GIANT_HEIGHT	anthropometric	topaz_T	-0.15578	0.8762	79	0.96607
+GIANT_HEIGHT	anthropometric	topaz_V	0.75757	0.44871	79	0.85319
+GIANT_HEIGHT	anthropometric	da_z	-0.095796	0.92368	79	0.95881
+GIANT_HEIGHT	anthropometric	da_sig	0.87677	0.38061	79	0.85671
+GIANT_HEIGHT	anthropometric	communality	-0.028458	0.9773	79	0.9773
+IBD.EUR.Crohns_Disease	immune	topaz	-0.51577	0.60601	6	0.94771
+IBD.EUR.Crohns_Disease	immune	topaz_S	-1.7972	0.072311	6	0.62187
+IBD.EUR.Crohns_Disease	immune	topaz_O	-1.3571	0.17475	6	0.92776
+IBD.EUR.Crohns_Disease	immune	topaz_T	-0.68216	0.49514	6	0.94604
+IBD.EUR.Crohns_Disease	immune	topaz_V	-0.58944	0.55557	6	0.85319
+IBD.EUR.Crohns_Disease	immune	da_z	-0.22285	0.82366	6	0.92431
+IBD.EUR.Crohns_Disease	immune	da_sig	-0.34727	0.72839	6	0.85671
+IBD.EUR.Crohns_Disease	immune	communality	-1.7655	0.077477	6	0.82194
+IBD.EUR.Inflammatory_Bowel_Disease	immune	topaz	-0.63117	0.52793	3	0.94771
+IBD.EUR.Inflammatory_Bowel_Disease	immune	topaz_S	-0.47257	0.63652	3	0.9438
+IBD.EUR.Inflammatory_Bowel_Disease	immune	topaz_O	-1.1683	0.24268	3	0.92776
+IBD.EUR.Inflammatory_Bowel_Disease	immune	topaz_T	-0.89615	0.37017	3	0.94604
+IBD.EUR.Inflammatory_Bowel_Disease	immune	topaz_V	-0.20867	0.83471	3	0.94454
+IBD.EUR.Inflammatory_Bowel_Disease	immune	da_z	0.41106	0.68103	3	0.8927
+IBD.EUR.Inflammatory_Bowel_Disease	immune	da_sig	0.99881	0.31789	3	0.85671
+IBD.EUR.Inflammatory_Bowel_Disease	immune	communality	-0.59049	0.55486	3	0.83913
+IBD.EUR.Ulcerative_Colitis	immune	topaz	0.36309	0.71653	2	0.94771
+IBD.EUR.Ulcerative_Colitis	immune	topaz_S	-0.065102	0.94809	2	0.99734
+IBD.EUR.Ulcerative_Colitis	immune	topaz_O	-1.0444	0.29631	2	0.92776
+IBD.EUR.Ulcerative_Colitis	immune	topaz_T	-0.21692	0.82827	2	0.94604
+IBD.EUR.Ulcerative_Colitis	immune	topaz_V	-0.60666	0.54407	2	0.85319
+IBD.EUR.Ulcerative_Colitis	immune	da_z	1.3595	0.17399	2	0.72308
+IBD.EUR.Ulcerative_Colitis	immune	da_sig	2.0065	0.044808	2	0.84748
+IBD.EUR.Ulcerative_Colitis	immune	communality	-1.0444	0.29631	2	0.83913
+MAGNETIC_IDL.TG	cardiometabolic	topaz	-1.5523	0.12059	6	0.76203
+MAGNETIC_IDL.TG	cardiometabolic	topaz_S	-0.10845	0.91364	6	0.99734
+MAGNETIC_IDL.TG	cardiometabolic	topaz_O	0.64972	0.51587	6	0.92776
+MAGNETIC_IDL.TG	cardiometabolic	topaz_T	-1.6917	0.090703	6	0.94604
+MAGNETIC_IDL.TG	cardiometabolic	topaz_V	-1.6052	0.10845	6	0.69784
+MAGNETIC_IDL.TG	cardiometabolic	da_z	-1.6917	0.090703	6	0.72308
+MAGNETIC_IDL.TG	cardiometabolic	da_sig	0.90135	0.3674	6	0.85671
+MAGNETIC_IDL.TG	cardiometabolic	communality	0.071266	0.94319	6	0.96564
+MAGNETIC_LDL.C	cardiometabolic	topaz	-1.155	0.2481	4	0.76203
+MAGNETIC_LDL.C	cardiometabolic	topaz_S	1.0922	0.27474	4	0.84383
+MAGNETIC_LDL.C	cardiometabolic	topaz_O	-0.29562	0.76752	4	0.94834
+MAGNETIC_LDL.C	cardiometabolic	topaz_T	-0.55533	0.57867	4	0.94604
+MAGNETIC_LDL.C	cardiometabolic	topaz_V	-0.66924	0.50334	4	0.85319
+MAGNETIC_LDL.C	cardiometabolic	da_z	-1.5842	0.11314	4	0.72308
+MAGNETIC_LDL.C	cardiometabolic	da_sig	0.065429	0.94783	4	0.94783
+MAGNETIC_LDL.C	cardiometabolic	communality	0.28233	0.77769	4	0.89338
+RA_OKADA_TRANS_ETHNIC	immune	topaz	-0.0085022	0.99322	27	0.99933
+RA_OKADA_TRANS_ETHNIC	immune	topaz_S	1.1421	0.25342	27	0.84383
+RA_OKADA_TRANS_ETHNIC	immune	topaz_O	0.23688	0.81275	27	0.94834
+RA_OKADA_TRANS_ETHNIC	immune	topaz_T	-0.31453	0.75312	27	0.94604
+RA_OKADA_TRANS_ETHNIC	immune	topaz_V	-0.52867	0.59703	27	0.85615
+RA_OKADA_TRANS_ETHNIC	immune	da_z	-0.17384	0.86199	27	0.92664
+RA_OKADA_TRANS_ETHNIC	immune	da_sig	-0.54459	0.58603	27	0.85671
+RA_OKADA_TRANS_ETHNIC	immune	communality	-0.26696	0.7895	27	0.89338
+SSGAC_Education_Years_Pooled	psychiatric/neuro	topaz	0.68344	0.49433	1	0.94771
+SSGAC_Education_Years_Pooled	psychiatric/neuro	topaz_S	-0.6205	0.53493	1	0.905
+SSGAC_Education_Years_Pooled	psychiatric/neuro	topaz_O	-1.4769	0.1397	1	0.92776
+SSGAC_Education_Years_Pooled	psychiatric/neuro	topaz_T	0.66653	0.50507	1	0.94604
+SSGAC_Education_Years_Pooled	psychiatric/neuro	topaz_V	0.28438	0.77612	1	0.94215
+SSGAC_Education_Years_Pooled	psychiatric/neuro	da_z	-1.3736	0.16955	1	0.72308
+SSGAC_Education_Years_Pooled	psychiatric/neuro	da_sig	-0.15249	0.8788	1	0.89973
+SSGAC_Education_Years_Pooled	psychiatric/neuro	communality	-0.60426	0.54567	1	0.83913
+UKB_1160_Sleep_duration	sleep	topaz	0.73805	0.46049	7	0.94771
+UKB_1160_Sleep_duration	sleep	topaz_S	-0.032405	0.97415	7	0.99734
+UKB_1160_Sleep_duration	sleep	topaz_O	1.2272	0.21974	7	0.92776
+UKB_1160_Sleep_duration	sleep	topaz_T	0.96643	0.33383	7	0.94604
+UKB_1160_Sleep_duration	sleep	topaz_V	1.8187	0.068952	7	0.64335
+UKB_1160_Sleep_duration	sleep	da_z	-0.20403	0.83833	7	0.92431
+UKB_1160_Sleep_duration	sleep	da_sig	0.66565	0.50563	7	0.85671
+UKB_1160_Sleep_duration	sleep	communality	1.1238	0.2611	7	0.83913
+UKB_1180_Morning_or_evening_person_chronotype	sleep	topaz	-1.184	0.23642	8	0.76203
+UKB_1180_Morning_or_evening_person_chronotype	sleep	topaz_S	-2.9999	0.0027007	8	0.11613
+UKB_1180_Morning_or_evening_person_chronotype	sleep	topaz_O	0.27944	0.7799	8	0.94834
+UKB_1180_Morning_or_evening_person_chronotype	sleep	topaz_T	-0.80074	0.42328	8	0.94604
+UKB_1180_Morning_or_evening_person_chronotype	sleep	topaz_V	0.31874	0.74992	8	0.94215
+UKB_1180_Morning_or_evening_person_chronotype	sleep	da_z	-0.46481	0.64207	8	0.8927
+UKB_1180_Morning_or_evening_person_chronotype	sleep	da_sig	-1.5856	0.11283	8	0.84748
+UKB_1180_Morning_or_evening_person_chronotype	sleep	communality	-3.1873	0.0014361	8	0.061752
+UKB_1200_Sleeplessness_or_insomnia	sleep	topaz	0.56964	0.56892	6	0.94771
+UKB_1200_Sleeplessness_or_insomnia	sleep	topaz_S	-1.8685	0.061699	6	0.62187
+UKB_1200_Sleeplessness_or_insomnia	sleep	topaz_O	-0.53253	0.59436	6	0.92776
+UKB_1200_Sleeplessness_or_insomnia	sleep	topaz_T	0.26187	0.79342	6	0.94604
+UKB_1200_Sleeplessness_or_insomnia	sleep	topaz_V	-0.86539	0.38683	6	0.79207
+UKB_1200_Sleeplessness_or_insomnia	sleep	da_z	-0.981	0.32659	6	0.82908
+UKB_1200_Sleeplessness_or_insomnia	sleep	da_sig	-0.51985	0.60317	6	0.85671
+UKB_1200_Sleeplessness_or_insomnia	sleep	communality	-0.34581	0.72949	6	0.89338
+UKB_1807_Fathers_age_at_death	other	topaz	0.29113	0.77095	1	0.94771
+UKB_1807_Fathers_age_at_death	other	topaz_S	-1.0328	0.30168	1	0.8648
+UKB_1807_Fathers_age_at_death	other	topaz_O	-0.48779	0.6257	1	0.92776
+UKB_1807_Fathers_age_at_death	other	topaz_T	0.6184	0.53631	1	0.94604
+UKB_1807_Fathers_age_at_death	other	topaz_V	0.98623	0.32402	1	0.77405
+UKB_1807_Fathers_age_at_death	other	da_z	0.5683	0.56983	1	0.8927
+UKB_1807_Fathers_age_at_death	other	da_sig	1.4328	0.15191	1	0.84748
+UKB_1807_Fathers_age_at_death	other	communality	-0.48779	0.6257	1	0.83913
+UKB_20002_1065_self_reported_hypertension	cardiometabolic	topaz	-1.3544	0.17562	54	0.76203
+UKB_20002_1065_self_reported_hypertension	cardiometabolic	topaz_S	-0.71852	0.47244	54	0.905
+UKB_20002_1065_self_reported_hypertension	cardiometabolic	topaz_O	2.1132	0.034582	54	0.92776
+UKB_20002_1065_self_reported_hypertension	cardiometabolic	topaz_T	0.2968	0.76662	54	0.94604
+UKB_20002_1065_self_reported_hypertension	cardiometabolic	topaz_V	0.057144	0.95443	54	0.95443
+UKB_20002_1065_self_reported_hypertension	cardiometabolic	da_z	-0.079657	0.93651	54	0.95881
+UKB_20002_1065_self_reported_hypertension	cardiometabolic	da_sig	-0.33756	0.7357	54	0.85671
+UKB_20002_1065_self_reported_hypertension	cardiometabolic	communality	-0.56381	0.57288	54	0.83913
+UKB_20002_1111_self_reported_asthma	immune	topaz	-1.5213	0.12819	18	0.76203
+UKB_20002_1111_self_reported_asthma	immune	topaz_S	-1.5251	0.12724	18	0.78164
+UKB_20002_1111_self_reported_asthma	immune	topaz_O	0.8771	0.38043	18	0.92776
+UKB_20002_1111_self_reported_asthma	immune	topaz_T	-0.32406	0.74589	18	0.94604
+UKB_20002_1111_self_reported_asthma	immune	topaz_V	-1.0934	0.27422	18	0.7633
+UKB_20002_1111_self_reported_asthma	immune	da_z	-0.59936	0.54893	18	0.8927
+UKB_20002_1111_self_reported_asthma	immune	da_sig	0.23513	0.81411	18	0.87517
+UKB_20002_1111_self_reported_asthma	immune	communality	-0.7654	0.44403	18	0.83913
+UKB_20002_1226_self_reported_hypothyroidism_or_myxoedema	immune	topaz	0.67032	0.50265	6	0.94771
+UKB_20002_1226_self_reported_hypothyroidism_or_myxoedema	immune	topaz_S	-0.47279	0.63636	6	0.9438
+UKB_20002_1226_self_reported_hypothyroidism_or_myxoedema	immune	topaz_O	0.51599	0.60586	6	0.92776
+UKB_20002_1226_self_reported_hypothyroidism_or_myxoedema	immune	topaz_T	0.91231	0.36161	6	0.94604
+UKB_20002_1226_self_reported_hypothyroidism_or_myxoedema	immune	topaz_V	1.1947	0.23222	6	0.7633
+UKB_20002_1226_self_reported_hypothyroidism_or_myxoedema	immune	da_z	-0.56356	0.57305	6	0.8927
+UKB_20002_1226_self_reported_hypothyroidism_or_myxoedema	immune	da_sig	-0.43787	0.66148	6	0.85671
+UKB_20002_1226_self_reported_hypothyroidism_or_myxoedema	immune	communality	0.79128	0.42878	6	0.83913
+UKB_20002_1473_self_reported_high_cholesterol	cardiometabolic	topaz	-1.5236	0.12761	33	0.76203
+UKB_20002_1473_self_reported_high_cholesterol	cardiometabolic	topaz_S	-1.2594	0.20787	33	0.84383
+UKB_20002_1473_self_reported_high_cholesterol	cardiometabolic	topaz_O	-1.51	0.13105	33	0.92776
+UKB_20002_1473_self_reported_high_cholesterol	cardiometabolic	topaz_T	0.4277	0.66887	33	0.94604
+UKB_20002_1473_self_reported_high_cholesterol	cardiometabolic	topaz_V	-1.5822	0.1136	33	0.69784
+UKB_20002_1473_self_reported_high_cholesterol	cardiometabolic	da_z	-1.9263	0.054065	33	0.72308
+UKB_20002_1473_self_reported_high_cholesterol	cardiometabolic	da_sig	0.24594	0.80573	33	0.87517
+UKB_20002_1473_self_reported_high_cholesterol	cardiometabolic	communality	-1.0203	0.30759	33	0.83913
+UKB_20016_Fluid_intelligence_score	psychiatric/neuro	topaz	1.2019	0.2294	4	0.76203
+UKB_20016_Fluid_intelligence_score	psychiatric/neuro	topaz_S	-0.89305	0.37183	4	0.905
+UKB_20016_Fluid_intelligence_score	psychiatric/neuro	topaz_O	-1.3767	0.16861	4	0.92776
+UKB_20016_Fluid_intelligence_score	psychiatric/neuro	topaz_T	0.84374	0.39882	4	0.94604
+UKB_20016_Fluid_intelligence_score	psychiatric/neuro	topaz_V	-1.1041	0.26953	4	0.7633
+UKB_20016_Fluid_intelligence_score	psychiatric/neuro	da_z	-1.0151	0.31005	4	0.82908
+UKB_20016_Fluid_intelligence_score	psychiatric/neuro	da_sig	-1.0137	0.31071	4	0.85671
+UKB_20016_Fluid_intelligence_score	psychiatric/neuro	communality	-0.82292	0.41056	4	0.83913
+UKB_20022_Birth_weight	anthropometric	topaz	-0.35284	0.72421	34	0.94771
+UKB_20022_Birth_weight	anthropometric	topaz_S	-0.27905	0.7802	34	0.99506
+UKB_20022_Birth_weight	anthropometric	topaz_O	0.0095524	0.99238	34	0.99238
+UKB_20022_Birth_weight	anthropometric	topaz_T	0.079964	0.93627	34	0.97249
+UKB_20022_Birth_weight	anthropometric	topaz_V	1.3416	0.17974	34	0.75198
+UKB_20022_Birth_weight	anthropometric	da_z	1.1516	0.2495	34	0.76631
+UKB_20022_Birth_weight	anthropometric	da_sig	0.33561	0.73717	34	0.85671
+UKB_20022_Birth_weight	anthropometric	communality	-0.19656	0.84417	34	0.90749
+UKB_20127_Neuroticism_score	psychiatric/neuro	topaz	0.26002	0.79485	2	0.94771
+UKB_20127_Neuroticism_score	psychiatric/neuro	topaz_S	-0.68034	0.49629	2	0.905
+UKB_20127_Neuroticism_score	psychiatric/neuro	topaz_O	0.89342	0.37163	2	0.92776
+UKB_20127_Neuroticism_score	psychiatric/neuro	topaz_T	-0.3602	0.7187	2	0.94604
+UKB_20127_Neuroticism_score	psychiatric/neuro	topaz_V	0.11952	0.90486	2	0.95443
+UKB_20127_Neuroticism_score	psychiatric/neuro	da_z	1.5687	0.11671	2	0.72308
+UKB_20127_Neuroticism_score	psychiatric/neuro	da_sig	-0.19818	0.84291	2	0.88402
+UKB_20127_Neuroticism_score	psychiatric/neuro	communality	0.6007	0.54804	2	0.83913
+UKB_21001_Body_mass_index_BMI	cardiometabolic	topaz	0.92885	0.35297	40	0.94771
+UKB_21001_Body_mass_index_BMI	cardiometabolic	topaz_S	-0.15601	0.87602	40	0.99734
+UKB_21001_Body_mass_index_BMI	cardiometabolic	topaz_O	-0.20436	0.83807	40	0.94834
+UKB_21001_Body_mass_index_BMI	cardiometabolic	topaz_T	2.3751	0.017542	40	0.75432
+UKB_21001_Body_mass_index_BMI	cardiometabolic	topaz_V	-1.8637	0.062363	40	0.64335
+UKB_21001_Body_mass_index_BMI	cardiometabolic	da_z	0.3221	0.74737	40	0.8927
+UKB_21001_Body_mass_index_BMI	cardiometabolic	da_sig	0.56609	0.57133	40	0.85671
+UKB_21001_Body_mass_index_BMI	cardiometabolic	communality	-0.59457	0.55213	40	0.83913
+UKB_23099_Body_fat_percentage	cardiometabolic	topaz	-0.30833	0.75783	34	0.94771
+UKB_23099_Body_fat_percentage	cardiometabolic	topaz_S	2.1699	0.030014	34	0.4302
+UKB_23099_Body_fat_percentage	cardiometabolic	topaz_O	-1.8012	0.071678	34	0.92776
+UKB_23099_Body_fat_percentage	cardiometabolic	topaz_T	-1.0647	0.28702	34	0.94604
+UKB_23099_Body_fat_percentage	cardiometabolic	topaz_V	0.48715	0.62615	34	0.85615
+UKB_23099_Body_fat_percentage	cardiometabolic	da_z	-0.85754	0.39114	34	0.82908
+UKB_23099_Body_fat_percentage	cardiometabolic	da_sig	-0.85212	0.39415	34	0.85671
+UKB_23099_Body_fat_percentage	cardiometabolic	communality	0.37696	0.7062	34	0.89314
+UKB_2395_4_Hair_or_balding_pattern_Pattern_4	anthropometric	topaz	0.62955	0.52899	3	0.94771
+UKB_2395_4_Hair_or_balding_pattern_Pattern_4	anthropometric	topaz_S	0.60195	0.54721	3	0.905
+UKB_2395_4_Hair_or_balding_pattern_Pattern_4	anthropometric	topaz_O	0.97241	0.33084	3	0.92776
+UKB_2395_4_Hair_or_balding_pattern_Pattern_4	anthropometric	topaz_T	0.7323	0.46398	3	0.94604
+UKB_2395_4_Hair_or_balding_pattern_Pattern_4	anthropometric	topaz_V	0.082229	0.93446	3	0.95443
+UKB_2395_4_Hair_or_balding_pattern_Pattern_4	anthropometric	da_z	1.895	0.058098	3	0.72308
+UKB_2395_4_Hair_or_balding_pattern_Pattern_4	anthropometric	da_sig	-0.27219	0.78547	3	0.87517
+UKB_2395_4_Hair_or_balding_pattern_Pattern_4	anthropometric	communality	1.5775	0.11469	3	0.82194
+UKB_50_Standing_height	anthropometric	topaz	-0.28325	0.77698	123	0.94771
+UKB_50_Standing_height	anthropometric	topaz_S	0.0012063	0.99904	123	0.99904
+UKB_50_Standing_height	anthropometric	topaz_O	-0.25848	0.79603	123	0.94834
+UKB_50_Standing_height	anthropometric	topaz_T	-0.35336	0.72382	123	0.94604
+UKB_50_Standing_height	anthropometric	topaz_V	-0.91339	0.36104	123	0.77623
+UKB_50_Standing_height	anthropometric	da_z	0.48056	0.63083	123	0.8927
+UKB_50_Standing_height	anthropometric	da_sig	-1.0521	0.29276	123	0.85671
+UKB_50_Standing_height	anthropometric	communality	-0.94904	0.3426	123	0.83913
+UKB_6152_8_diagnosed_by_doctor_Asthma	immune	topaz	-1.6823	0.092502	18	0.76203
+UKB_6152_8_diagnosed_by_doctor_Asthma	immune	topaz_S	-1.2274	0.21967	18	0.84383
+UKB_6152_8_diagnosed_by_doctor_Asthma	immune	topaz_O	-0.74156	0.45835	18	0.92776
+UKB_6152_8_diagnosed_by_doctor_Asthma	immune	topaz_T	-0.41111	0.68099	18	0.94604
+UKB_6152_8_diagnosed_by_doctor_Asthma	immune	topaz_V	0.6477	0.51718	18	0.85319
+UKB_6152_8_diagnosed_by_doctor_Asthma	immune	da_z	-2.4349	0.014898	18	0.6406
+UKB_6152_8_diagnosed_by_doctor_Asthma	immune	da_sig	-0.47205	0.63689	18	0.85671
+UKB_6152_8_diagnosed_by_doctor_Asthma	immune	communality	-1.0427	0.29707	18	0.83913
+UKB_6152_9_diagnosed_by_doctor_Hayfever_allergic_rhinitis_or_eczema	immune	topaz	-0.23017	0.81796	30	0.94771
+UKB_6152_9_diagnosed_by_doctor_Hayfever_allergic_rhinitis_or_eczema	immune	topaz_S	-1.1558	0.24777	30	0.84383
+UKB_6152_9_diagnosed_by_doctor_Hayfever_allergic_rhinitis_or_eczema	immune	topaz_O	0.81973	0.41237	30	0.92776
+UKB_6152_9_diagnosed_by_doctor_Hayfever_allergic_rhinitis_or_eczema	immune	topaz_T	-0.56004	0.57545	30	0.94604
+UKB_6152_9_diagnosed_by_doctor_Hayfever_allergic_rhinitis_or_eczema	immune	topaz_V	-1.7816	0.074809	30	0.64335
+UKB_6152_9_diagnosed_by_doctor_Hayfever_allergic_rhinitis_or_eczema	immune	da_z	0.39652	0.69172	30	0.8927
+UKB_6152_9_diagnosed_by_doctor_Hayfever_allergic_rhinitis_or_eczema	immune	da_sig	1.5133	0.13021	30	0.84748
+UKB_6152_9_diagnosed_by_doctor_Hayfever_allergic_rhinitis_or_eczema	immune	communality	-1.6479	0.099371	30	0.82194
+pgc.scz2	psychiatric/neuro	topaz	0.63466	0.52565	19	0.94771
+pgc.scz2	psychiatric/neuro	topaz_S	-2.515	0.011903	19	0.25591
+pgc.scz2	psychiatric/neuro	topaz_O	-0.45025	0.65253	19	0.93529
+pgc.scz2	psychiatric/neuro	topaz_T	1.0824	0.27909	19	0.94604
+pgc.scz2	psychiatric/neuro	topaz_V	0.92486	0.35504	19	0.77623
+pgc.scz2	psychiatric/neuro	da_z	1.2559	0.20915	19	0.72308
+pgc.scz2	psychiatric/neuro	da_sig	-0.49104	0.6234	19	0.85671
+pgc.scz2	psychiatric/neuro	communality	-0.71033	0.4775	19	0.83913
